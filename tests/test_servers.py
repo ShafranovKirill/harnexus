@@ -43,6 +43,29 @@ class ServerTests(unittest.TestCase):
             },
         )
 
+    def test_catalog_in_both_clients(self):
+        servers = load_servers()
+        cfg = self.root / "config.toml"
+        cfg.touch()
+        add_codex(cfg, servers)
+        codex = tomllib.loads(cfg.read_text())["mcp_servers"]
+        opencode = opencode_servers(servers)
+        for name in ("playwright", "shadcn", "chrome-devtools", "figma"):
+            self.assertTrue(codex[name].get("enabled", True))
+            self.assertFalse(opencode[name].get("disabled", False))
+        for name in ("postgres", "grafana", "github"):
+            self.assertFalse(codex[name]["enabled"])
+            self.assertTrue(opencode[name]["disabled"])
+        self.assertIn("--access-mode=restricted", opencode["postgres"]["command"])
+        self.assertEqual(codex["postgres"]["env_vars"], ["DATABASE_URI"])
+        self.assertEqual(opencode["postgres"]["timeout"]["startup"], 120000)
+        self.assertIn("--disable-write", codex["grafana"]["args"])
+        self.assertEqual(
+            opencode["github"]["headers"]["Authorization"],
+            "Bearer {env:GITHUB_PAT_TOKEN}",
+        )
+        self.assertTrue(codex["github"]["url"].endswith("/readonly"))
+
     def test_preserve_override(self):
         cfg = self.root / "config.toml"
         before = '[mcp_servers.docs]\nurl="https://local.example"\nenabled=false'
@@ -57,6 +80,11 @@ class ServerTests(unittest.TestCase):
             'command="tool"\nargs="bad"',
             'command="tool"\nurl="https://example.org"',
             'command="x"\nunknown=1',
+            'command="x"\nenabled="false"',
+            'command="x"\nenv_vars=["TOKEN=secret"]',
+            'command="x"\nenv_vars="TOKEN"',
+            'url="https://example.org"\nbearer_token_env_var="bad value"',
+            'url="https://example.org"\nenv_vars=["TOKEN"]',
             "url=",
         ]:
             file.write_text(text)

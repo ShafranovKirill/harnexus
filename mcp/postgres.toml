@@ -1,0 +1,6 @@
+# PyPI 0.3.0 requires the unavailable pglast==7.2.0. Pin upstream's fix.
+command = "uvx"
+args = ["--python", "3.12", "--from", "git+https://github.com/crystaldba/postgres-mcp.git@03c9b31684c178dff0a4139811626411083cebf6", "postgres-mcp", "--access-mode=restricted"]
+env_vars = ["DATABASE_URI"]
+enabled = false
+startup_timeout_sec = 120

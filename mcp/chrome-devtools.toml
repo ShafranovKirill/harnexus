@@ -1,0 +1,3 @@
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@1.16.0", "--isolated", "--headless", "--no-usage-statistics", "--no-performance-crux"]
+startup_timeout_sec = 90

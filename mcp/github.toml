@@ -1,0 +1,3 @@
+url = "https://api.githubcopilot.com/mcp/x/all/readonly"
+bearer_token_env_var = "GITHUB_PAT_TOKEN"
+enabled = false

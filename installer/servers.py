@@ -27,6 +27,19 @@ def load_servers(folder=CATALOG):
             raise ValueError(
                 f"{file.name}: startup_timeout_sec должен быть положительным целым"
             )
+        if type(item.get("enabled", True)) is not bool:
+            raise ValueError(f"{file.name}: enabled должен быть логическим")
+        common = {"startup_timeout_sec", "enabled"}
+        variables = (
+            [item["bearer_token_env_var"]]
+            if "bearer_token_env_var" in item
+            else item.get("env_vars", [])
+        )
+        if not isinstance(variables, list) or not all(
+            isinstance(v, str) and re.fullmatch(r"[A-Z_][A-Z_0-9]*", v)
+            for v in variables
+        ):
+            raise ValueError(f"{file.name}: ожидаются имена переменных окружения")
         if "url" in item:
             url = item["url"]
             parsed = urlsplit(url) if isinstance(url, str) else None
@@ -35,10 +48,10 @@ def load_servers(folder=CATALOG):
                 or parsed.scheme not in ("http", "https")
                 or not parsed.hostname
                 or parsed.username is not None
-                or item.keys() - {"url", "startup_timeout_sec"}
+                or item.keys() - common - {"url", "bearer_token_env_var"}
             ):
                 raise ValueError(
-                    f"{file.name}: укажите только HTTP(S) url без учётных данных и при необходимости startup_timeout_sec"
+                    f"{file.name}: укажите HTTP(S) url без учётных данных, допустимы bearer_token_env_var, enabled, startup_timeout_sec"
                 )
         else:
             command = item.get("command")
@@ -48,10 +61,10 @@ def load_servers(folder=CATALOG):
                 or not command.strip()
                 or not isinstance(args, list)
                 or not all(isinstance(a, str) for a in args)
-                or item.keys() - {"command", "args", "startup_timeout_sec"}
+                or item.keys() - common - {"command", "args", "env_vars"}
             ):
                 raise ValueError(
-                    f"{file.name}: ожидаются command и необязательные args, startup_timeout_sec"
+                    f"{file.name}: ожидаются command и необязательные args, env_vars, enabled, startup_timeout_sec"
                 )
         servers[name] = item
     if not servers:
@@ -64,11 +77,20 @@ def opencode_servers(servers):
     for name, item in servers.items():
         if "url" in item:
             result[name] = {"type": "remote", "url": item["url"]}
+            if token := item.get("bearer_token_env_var"):
+                result[name]["headers"] = {"Authorization": f"Bearer {{env:{token}}}"}
         else:
+            # OpenCode inherits the environment. Never serialize secret values.
             result[name] = {
                 "type": "local",
                 "command": [item["command"], *item.get("args", [])],
             }
+            if "startup_timeout_sec" in item:
+                result[name]["timeout"] = {
+                    "startup": item["startup_timeout_sec"] * 1000
+                }
+        if "enabled" in item:
+            result[name]["disabled"] = not item["enabled"]
     return result
 
 
@@ -100,7 +122,11 @@ def add_codex(path, servers):
 def main(action):
     servers = load_servers()
     for name, item in servers.items():
-        if "command" in item and not shutil.which(item["command"]):
+        if (
+            item.get("enabled", True)
+            and "command" in item
+            and not shutil.which(item["command"])
+        ):
             raise ValueError(
                 f"mcp/{name}.toml: команда {item['command']} не установлена"
             )
@@ -118,8 +144,20 @@ def main(action):
         for name, item in servers.items():
             if name not in actual:
                 raise ValueError(f"Codex · отсутствует {name}")
-            if any(actual[name].get(k) != v for k, v in item.items()):
-                print(f"Codex · {name} использует локальные настройки")
+            changed = [
+                key for key, value in item.items() if actual[name].get(key) != value
+            ]
+            if changed:
+                print(
+                    f"Codex · {name} · отличаются поля {', '.join(changed)} от mcp/{name}.toml"
+                )
+            if name in {"chrome-devtools", "playwright"} and actual[name].get(
+                "enabled", True
+            ):
+                args = actual[name].get("args", [])
+                for flag in ("--isolated", "--headless"):
+                    if flag not in args and flag in item.get("args", []):
+                        print(f"Codex · {name} · в локальных args отсутствует {flag}")
     else:
         actual = (
             json.loads(Path(os.environ["OPENCODE_CONFIG"]).read_text())

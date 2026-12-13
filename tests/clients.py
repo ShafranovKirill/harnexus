@@ -1,5 +1,6 @@
-"""Check actual skill discovery in both clients without sending any model prompts."""
+"""Check skills and MCP availability in both clients without sending any model prompts."""
 
+import asyncio
 import json
 import os
 import secrets
@@ -8,6 +9,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from mcp_checks import browsers, check_codex, check_opencode, configured
+
+servers = configured(os.environ["HARNEXUS_CLIENT"])
 root = Path(os.environ["HARNEXUS_HOME"])
 
 
@@ -36,32 +40,49 @@ if os.environ["HARNEXUS_CLIENT"] == "codex":
     with sp.Popen(
         ["codex", "app-server"], stdin=sp.PIPE, stdout=sp.PIPE, text=True
     ) as p:
-        for i, method, params in [
-            (
-                1,
-                "initialize",
-                {
-                    "clientInfo": {"name": "harnexus", "version": "1"},
-                    "capabilities": {"experimentalApi": True},
-                },
-            ),
-            (0, "initialized", {}),
-            (2, "skills/list", {"cwds": [os.getcwd()], "forceReload": True}),
-        ]:
+
+        def request(number, method, params):
             msg = {"method": method, "params": params}
-            if i:
-                msg["id"] = i
+            if number:
+                msg["id"] = number
             print(json.dumps(msg), file=p.stdin, flush=True)
-            if i:
-                for line in p.stdout:
-                    reply = json.loads(line)
-                    if reply.get("id") == i:
-                        break
+            if not number:
+                return
+            for line in p.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == number:
+                    if "error" in reply:
+                        raise RuntimeError(f"Codex · ошибка {method}")
+                    return reply["result"]
+            raise RuntimeError(f"Codex · нет ответа на {method}")
+
+        request(
+            1,
+            "initialize",
+            {
+                "clientInfo": {"name": "harnexus", "version": "1"},
+                "capabilities": {"experimentalApi": True},
+            },
+        )
+        request(0, "initialized", {})
+        skills = request(2, "skills/list", {"cwds": [os.getcwd()], "forceReload": True})
+        skills = skills["data"][0]["skills"]
+        rows = []
+        cursor = None
+        number = 3
+        while True:
+            page = request(number, "mcpServerStatus/list", {"cursor": cursor})
+            rows.extend(page["data"])
+            cursor = page.get("nextCursor")
+            if not cursor:
+                break
+            number += 1
+        failed = check_codex(rows, servers)
         p.stdin.close()
         p.wait(timeout=10)
         verify(
             "codex",
-            [s["name"] for s in reply["result"]["data"][0]["skills"] if s["enabled"]],
+            [s["name"] for s in skills if s["enabled"]],
         )
 
 if os.environ["HARNEXUS_CLIENT"] == "opencode":
@@ -100,7 +121,12 @@ if os.environ["HARNEXUS_CLIENT"] == "opencode":
                     break
                 time.sleep(0.5)
             verify("opencode", [s["name"] for s in skills])
-            plugins = {p["id"]: p["state"]["status"] for p in api("plugin")}
+            # Skills can be ready before third-party plugins finish loading.
+            for _ in range(30):
+                plugins = {p["id"]: p["state"]["status"] for p in api("plugin")}
+                if plugins.get("context-mode") == "active":
+                    break
+                time.sleep(0.5)
             if plugins.get("context-mode") != "active":
                 raise RuntimeError("OpenCode не активировал Context Mode")
             print("OpenCode Context Mode active")
@@ -115,6 +141,12 @@ if os.environ["HARNEXUS_CLIENT"] == "opencode":
                     break
                 time.sleep(1)
             print(status.strip())
+            failed = check_opencode(status, servers)
         finally:
             server.terminate()
             server.wait(timeout=10)
+
+
+failed.extend(asyncio.run(browsers(servers)))
+if failed:
+    raise SystemExit("Ошибка MCP · " + ", ".join(sorted(set(failed))))

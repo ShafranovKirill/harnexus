@@ -1,0 +1,13 @@
+[mcp_servers.codebase-memory-mcp]
+command = "codebase-memory-mcp"
+
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+[mcp_servers.yaak]
+url = "http://127.0.0.1:64343/mcp"
+startup_timeout_sec = 10
+
+# Оригинальный matcher включает Bash. Более узкий добавляет install.sh.
+[hooks.state."context-mode@context-mode:.codex-plugin/hooks.json:pre_tool_use:0:0"]
+enabled = false

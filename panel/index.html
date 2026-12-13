@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Harnexus</title>
+  <link rel="icon" href="/logo.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/app.js" defer></script>
+  <body>
+    <aside>
+      <a class="brand" href="/"
+        ><img src="/logo.svg" alt="" width="34" />Harnexus</a
+      >
+      <nav>
+        <a href="/" data-icon="box">MCP-серверы</a>
+        <a href="/skills" data-icon="book">Навыки</a>
+        <a href="/hooks" data-icon="hook">Хуки</a>
+      </nav>
+      <footer>
+        <a
+          href="http://127.0.0.1:9749/"
+          target="_blank"
+          rel="noopener"
+          data-icon="graph"
+          >Граф CBM Lens ↗</a
+        >
+        <a
+          href="https://github.com/ShafranovKirill/harnexus"
+          target="_blank"
+          rel="noopener"
+          data-icon="git"
+          >Репозиторий ↗</a
+        >
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <span>Рабочее пространство</span
+        ><span class="local">На этом компьютере</span>
+      </header>
+      <section>
+        <div class="between">
+          <h1></h1>
+          <div id="actions">
+            <button id="refresh" data-icon="refresh">Обновить</button>
+          </div>
+        </div>
+        <p id="intro"></p>
+        <div id="warning" role="status"></div>
+        <div class="between controls">
+          <div id="tabs"></div>
+          <label id="search" data-icon="search"
+            ><input type="search" placeholder="Поиск" aria-label="Поиск"
+          /></label>
+        </div>
+        <div id="list" aria-live="polite">Загрузка…</div>
+      </section>
+    </main>
+    <dialog>
+      <form id="new">
+        <div class="between">
+          <h2>Новый навык</h2>
+          <button type="button" id="close" aria-label="Закрыть">×</button>
+        </div>
+        <label
+          >Папка<input
+            name="folder"
+            list="folders"
+            required
+            placeholder="development" /></label
+        ><datalist id="folders"></datalist>
+        <label
+          >Имя навыка<input
+            name="name"
+            required
+            maxlength="64"
+            placeholder="api-review"
+        /></label>
+        <label
+          >Когда применять<input
+            name="description"
+            required
+            maxlength="800"
+            placeholder="По запросу о проверке API"
+        /></label>
+        <label
+          >Инструкции<textarea
+            name="body"
+            rows="6"
+            required
+            maxlength="15000"
+          ></textarea>
+        </label>
+        <p>
+          Файл сохранится в каталоге skills. Для подключения к клиентам нажмите
+          «Синхронизировать».
+        </p>
+        <div role="alert"></div>
+        <button class="primary">Создать навык</button>
+      </form>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

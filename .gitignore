@@ -1,0 +1,15 @@
+.codex/
+.context-mode/
+*.db*
+*.sqlite*
+*.jsonl
+*.out
+*.err
+*.log
+.env*
+auth.json
+__pycache__/
+node_modules/
+count
+*.time
+.ruff_cache/

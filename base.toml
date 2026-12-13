@@ -1,0 +1,7 @@
+[memories]
+use_memories = false
+generate_memories = false
+[mcp_servers.codebase-memory-mcp]
+command = "codebase-memory-mcp"
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"

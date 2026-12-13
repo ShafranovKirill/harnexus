@@ -13,3 +13,7 @@ node_modules/
 count
 *.time
 .ruff_cache/
+
+.playwright-mcp/
+skills/**/.skillshare-manifest.json
+skills/**/.metadata.json

@@ -4,7 +4,7 @@ if [[ ! ${1:-} =~ ^[ABCD]$ || -n ${NEXUS_ROOT:-} ]]; then
     return 2
 fi
 umask 077
-export NEXUS_ROOT="$HOME/.cache/codex-nexus"
+export NEXUS_ROOT="$HOME/.cache/harnexus-lab"
 export CBM_CACHE_DIR="${CBM_CACHE_DIR:-$HOME/.cache/codebase-memory-mcp}"
 export HOME="$NEXUS_ROOT/$1"
 export CODEX_HOME="$HOME/.codex" XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"

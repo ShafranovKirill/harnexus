@@ -8,8 +8,7 @@ case "$HARNEXUS_CLIENT" in
   opencode) export OPENCODE_CONFIG="$HARNEXUS_HOME/opencode/opencode.json" ;;
   *) echo 'Укажите codex или opencode' >&2; return 2 ;;
 esac
-export SKILLSHARE_CONFIG="$HARNEXUS_HOME/skillshare/$HARNEXUS_CLIENT.yaml"
 case ":$PATH:" in
-  *":$HARNEXUS_HOME/bin:"*) ;;
-  *) export PATH="$HARNEXUS_HOME/bin:$HARNEXUS_HOME/runtime/node_modules/.bin:$HOME/.local/bin:$PATH" ;;
+  *":$HARNEXUS_HOME/runtime/node_modules/.bin:"*) ;;
+  *) export PATH="$HARNEXUS_HOME/runtime/node_modules/.bin:$HOME/.local/bin:$PATH" ;;
 esac

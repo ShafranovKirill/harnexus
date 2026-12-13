@@ -1,4 +1,4 @@
-"""Preserve local settings and keep a minimal record of additions for the UI."""
+"""Preserve existing Codex settings when adding Context Mode."""
 
 import json
 import os
@@ -18,10 +18,6 @@ if "context-mode" in data.get("mcp_servers", {}):
     raise SystemExit(
         "Обнаружен отдельный сервер context-mode. Проверьте конфигурацию перед установкой плагина."
     )
-for file in Path("skills").glob("**/SKILL.md"):
-    dest = home / "skills" / file.parent.name
-    if os.path.lexists(dest) and dest.resolve() != file.parent.resolve():
-        raise SystemExit(f"Уже есть личный навык {dest.name}. Файлы сохранены.")
 hooks = home / "hooks.json"
 groups = (
     json.loads(hooks.read_text()).get("hooks", {}).get("PreToolUse", [])

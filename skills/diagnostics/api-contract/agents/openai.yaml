@@ -1,6 +1,0 @@
-interface:
-  display_name: "Контракт API"
-  short_description: "Сверь форму регистрации с POST /users."
-  default_prompt: "$api-contract Сверь форму регистрации с POST /users."
-policy:
-  allow_implicit_invocation: false

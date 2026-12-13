@@ -25,7 +25,7 @@ def expected(client):
 def verify(client, names):
     wanted = expected(client)
     if not wanted and any(Path("skills").rglob("SKILL.md")):
-        print(client, "нет активных ссылок на каталог, проверьте фильтры Skillshare")
+        print(client, "нет подключённых навыков из каталога")
     missing = wanted - set(names)
     if missing:
         raise RuntimeError(f"{client}: не обнаружены {sorted(missing)}")

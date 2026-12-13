@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+[[ ${1:-} == sync ]] || { echo 'skills.sh sync [codex|opencode]' >&2; exit 2; }
 source ./activate.sh "${2:-codex}"
-case ${1:-ui} in
-  ui) exec python3 panel/server.py ;;
-  sync|analyze|list) [[ -f $SKILLSHARE_CONFIG ]] || { echo "Сначала ./install.sh $HARNEXUS_CLIENT" >&2; exit 1; }; exec skillshare "$1" -g ;;
-  *) echo 'skills.sh [ui|sync|analyze|list]' >&2; exit 2 ;;
-esac
+exec python3 installer/skills.py

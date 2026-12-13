@@ -1,6 +1,0 @@
-interface:
-  display_name: "Проверка регрессий"
-  short_description: "Проверь, не сломал ли текущий diff оформление заказа."
-  default_prompt: "$regression-check Проверь, не сломал ли текущий diff оформление заказа."
-policy:
-  allow_implicit_invocation: false

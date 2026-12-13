@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-[[ ${CODEX_HOME:-} == "${NEXUS_ROOT:?source ./profile.sh A}/"[ABCD]/.codex && $CODEX_HOME == "$HOME/.codex" ]]
+[[ ${CODEX_HOME:-} == "${NEXUS_ROOT:?source ./lab/profile.sh A}/"[ABCD]/.codex && $CODEX_HOME == "$HOME/.codex" ]]
 # Только для отдельного профиля. Снимок не включает авторизацию и сеансы.
 snapshot() {
     dest=$(mktemp -d "$HOME/backup.XXXXXXXX")

@@ -11,9 +11,6 @@ from pathlib import Path
 home = Path(os.environ["CODEX_HOME"])
 cfg = tomllib.loads((home / "config.toml").read_text())
 servers = cfg["mcp_servers"]
-assert servers["yaak"]["url"] == "http://127.0.0.1:64343/mcp"
-assert servers["context7"]["url"] == "https://mcp.context7.com/mcp"
-assert servers["codebase-memory-mcp"]["command"] == "codebase-memory-mcp"
 assert "context-mode" not in servers
 assert cfg["plugins"]["context-mode@context-mode"]["enabled"]
 

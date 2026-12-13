@@ -1,4 +1,4 @@
-# source ./profile.sh D   (в отдельной оболочке)
+# source ./lab/profile.sh D   (в отдельной оболочке)
 if [[ ! ${1:-} =~ ^[ABCD]$ || -n ${NEXUS_ROOT:-} ]]; then
     echo 'Укажите A, B, C или D в чистом терминале' >&2
     return 2

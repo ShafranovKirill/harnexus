@@ -1,0 +1,3 @@
+# Оригинальный matcher включает Bash. Более узкий добавляет installer/hooks.py.
+[hooks.state."context-mode@context-mode:.codex-plugin/hooks.json:pre_tool_use:0:0"]
+enabled = false

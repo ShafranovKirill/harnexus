@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# Установка отдельного пользовательского профиля. Не меняет основной ~/.codex.
+# Один клиент на запуск. Существующие настройки сохраняются.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
-source ./activate.sh
+action=${1:-install}
+case "$action" in
+  codex|opencode) client=$action; action=install ;;
+  *) client=${2:-codex} ;;
+esac
+source ./activate.sh "$client"
 root=$HARNEXUS_HOME
 context_version=2.2.17
-case ${1:-install} in
+case "$action" in
   check)
     [[ -s $SKILLSHARE_CONFIG ]] || { echo "Сначала запустите ./install.sh"; exit 1; }
     python3 -m installer.servers check
-    if [[ -f $CODEX_HOME/config.toml ]]; then python3 tests/profile.py; fi
+    if [[ $client == codex ]]; then python3 tests/profile.py; fi
     exec python3 tests/clients.py ;;
   auto-index)
     # Настройки общего daemon, только по отдельной команде.
@@ -21,22 +26,16 @@ case ${1:-install} in
     done
     exit ;;
   install) ;;
-  *) echo 'install.sh [install|check|auto-index]' >&2; exit 2 ;;
+  *) echo 'install.sh [install|check] [codex|opencode] или install.sh auto-index' >&2; exit 2 ;;
 esac
-clients=()
-for client in codex opencode; do
-  if command -v "$client" >/dev/null; then clients+=("$client"); fi
-done
-(( ${#clients[@]} )) || { echo 'Нужен Codex CLI или OpenCode 2.x' >&2; exit 1; }
-for cmd in rtk npm python3 git tar curl sha256sum; do
+for cmd in "$client" rtk npm python3 git tar curl sha256sum; do
   command -v "$cmd" >/dev/null || { echo "Не установлен $cmd" >&2; exit 1; }
 done
 python3 -c 'import tomllib'
 python3 -m installer.servers validate
 source installer/runtime.sh
-for client in "${clients[@]}"; do
-  source "installer/$client.sh"
-done
-python3 installer/skills.py "${clients[@]}"
-./skills.sh sync
-echo 'Готово. source ./activate.sh подключит Harnexus в этой оболочке. В Codex проверьте /hooks.'
+source "installer/$client.sh"
+python3 installer/skills.py "$client"
+./skills.sh sync "$client"
+echo "Готово. Для этой оболочки выполните source ./activate.sh $client"
+if [[ $client == codex ]]; then echo "Проверьте доверие в /hooks."; fi

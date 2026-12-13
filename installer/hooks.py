@@ -34,6 +34,6 @@ rule = """<!-- harnexus -->
 For large logs, send the complete output once to ctx_execute with intent, without RTK or grep before indexing. Use ctx_search for follow-ups. Never rerun side effects to recover output. Use rtk bypass for exact diffs.
 Use CBM for code relationships, Context7 for specific public API questions and Yaak for API requests. Check the Yaak environment before sending. Ask before production changes, destructive actions or external messages.
 """
-if "<!-- harnexus -->" not in guide.read_text():
+if not guide.exists() or "<!-- harnexus -->" not in guide.read_text():
     with guide.open("a") as out:
         out.write("\n" + rule)

@@ -488,3 +488,68 @@ textarea {
     padding: 0;
   }
 }
+aside {
+  gap: 26px;
+}
+.picker {
+  padding: 0 10px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 550;
+}
+#client {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  background: #fafaff;
+  border: 1px solid #dfe1ea;
+  padding: 11px 12px;
+  border-radius: 10px;
+  font: 600 15px system-ui;
+  color: var(--ink);
+  cursor: pointer;
+}
+.owned {
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--pale);
+  color: var(--accent);
+  padding: 4px 10px;
+  border-radius: 7px;
+}
+.probe {
+  font-size: 12px;
+  padding: 6px 9px;
+  color: var(--soft);
+  margin-left: auto;
+}
+.probe svg {
+  width: 14px;
+  height: 14px;
+}
+@media (min-width: 671px) {
+  .row.inventory {
+    grid-template-columns: minmax(0, 2.1fr) 1fr 1.1fr 113px;
+  }
+  .row.inventory .item > div {
+    min-width: 0;
+  }
+}
+@media (max-width: 880px) {
+  aside {
+    gap: 8px;
+  }
+  .picker {
+    position: absolute;
+    top: 15px;
+    right: 6px;
+    font-size: 0;
+  }
+  #client {
+    margin: 0;
+    padding: 6px 12px;
+  }
+  nav {
+    margin-top: 10px;
+  }
+}

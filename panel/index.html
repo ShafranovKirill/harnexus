@@ -11,8 +11,15 @@
       <a class="brand" href="/"
         ><img src="/logo.svg" alt="" width="34" />Harnexus</a
       >
+      <label class="picker"
+        >Клиент
+        <select id="client">
+          <option value="codex">Codex</option>
+          <option value="opencode">OpenCode</option>
+        </select>
+      </label>
       <nav>
-        <a href="/" data-icon="box">MCP-серверы</a>
+        <a href="/" data-icon="box">Интеграции</a>
         <a href="/skills" data-icon="book">Навыки</a>
         <a href="/hooks" data-icon="hook">Хуки</a>
       </nav>
@@ -92,8 +99,8 @@
           ></textarea>
         </label>
         <p>
-          Файл сохранится в каталоге skills. Для подключения к клиентам нажмите
-          «Синхронизировать».
+          Файл сохранится в каталоге skills. Для подключения к выбранному
+          клиенту нажмите «Синхронизировать».
         </p>
         <div role="alert"></div>
         <button class="primary">Создать навык</button>

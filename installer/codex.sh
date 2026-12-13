@@ -1,15 +1,11 @@
 # Загружается из install.sh
 mkdir -p "$CODEX_HOME"
-if [[ ! -e $root/.nexus ]]; then
-  [[ -z $(ls -A "$CODEX_HOME") ]] || { echo "Профиль занят: $CODEX_HOME" >&2; exit 1; }
-  cp installer/codex.toml "$CODEX_HOME/config.toml"
-  touch "$root/.nexus"
-fi
 backup=$(mktemp -d "$root/backup.XXXXXXXX")
 for f in config.toml hooks.json AGENTS.md RTK.md; do
   if [[ -f $CODEX_HOME/$f ]]; then cp -p "$CODEX_HOME/$f" "$backup/"; fi
 done
 echo "Снимок $backup"
+python3 installer/prepare.py
 python3 -m installer.servers codex
 plugin=$CODEX_HOME/plugins/cache/context-mode/context-mode/$context_version
 if [[ ! -f $plugin/hook.mjs ]]; then
@@ -19,6 +15,6 @@ if [[ ! -f $plugin/hook.mjs ]]; then
   codex plugin add context-mode@context-mode
 fi
 test -f "$plugin/hook.mjs"
-rtk init -g --codex
+if [[ ! -e $root/rtk-present ]]; then rtk init -g --codex; fi
 python3 installer/hooks.py "$plugin"
 python3 tests/profile.py

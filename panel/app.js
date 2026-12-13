@@ -30,8 +30,15 @@ const esc = (v) =>
 const page = location.pathname;
 const skill = page === "/skills",
   hook = page === "/hooks";
-const labels = ["Codex · Harnexus", "OpenCode", "Codex · основной"];
-const clients = ["codex", "opencode", "personal"];
+const client =
+  localStorage.getItem("harnexus-client") === "opencode" ? "opencode" : "codex";
+const label = client === "codex" ? "Codex" : "OpenCode";
+$("#client").value = client;
+$("#client").onchange = (e) => {
+  localStorage.setItem("harnexus-client", e.target.value);
+  location.reload();
+};
+$("header span").textContent = "Рабочее пространство / " + label;
 const meta = {
   "codebase-memory-mcp": [
     "Codebase Memory",
@@ -50,16 +57,22 @@ const meta = {
 const titles = skill
   ? [
       "Навыки",
-      "Общий каталог для Codex и OpenCode. Раскройте навык, чтобы прочитать инструкции.",
+      client === "codex"
+        ? "Навыки из Codex и каталог Harnexus. Синхронизация добавляет навыки сборки только в Codex."
+        : "Каталог Harnexus и его связи с OpenCode.",
     ]
   : hook
     ? [
         "Хуки",
-        "Обработчики Codex в Harnexus. Подтвердить доверие можно командой /hooks в Codex.",
+        client === "codex"
+          ? "Обработчики Codex. Подтвердить доверие можно в /hooks."
+          : "В OpenCode используются плагины. Список хуков Codex здесь не применяется.",
       ]
     : [
-        "MCP-серверы",
-        "Интеграции из настроек Harnexus и ваших локальных клиентов.",
+        "Интеграции",
+        client === "codex"
+          ? "«Включён» означает, что плагин разрешён в Codex. Проверка MCP показывает соединение и число доступных инструментов."
+          : "Плагины и серверы из настроек OpenCode. Статусы отражают конфигурацию.",
       ];
 document.title = titles[0] + " · Harnexus";
 $("h1").textContent = titles[0];
@@ -74,16 +87,6 @@ let data,
 const empty = '<div class="card empty">Ничего не найдено</div>';
 const cell = (label, text) =>
   '<div data-label="' + label + '">' + text + "</div>";
-const badge = (s) =>
-  !s
-    ? '<span class="missing">—</span>'
-    : s === "off"
-      ? '<span class="off">Выключен</span>'
-      : s === "plugin"
-        ? '<span class="status plugin">Плагин</span>'
-        : '<span class="status">' +
-          (s === "http" ? "HTTP" : "stdio") +
-          "</span>";
 function tabs(names) {
   $("#tabs").innerHTML = names
     .map(
@@ -107,45 +110,118 @@ function tabs(names) {
         }),
     );
 }
+const checks = new Map();
 function matrix(match) {
-  const entries = Object.entries(data.servers);
-  tabs(["Все · " + entries.length, "Codex", "OpenCode", "Основной Codex"]);
+  const entries = data.items;
+  tabs([
+    "Все · " + entries.length,
+    "Плагины · " + entries.filter((i) => i.kind === "Плагин").length,
+    "MCP · " + entries.filter((i) => i.kind === "MCP").length,
+  ]);
   const rows = entries
+    .filter((i) => !tab || i.kind === (tab === 1 ? "Плагин" : "MCP"))
     .sort(
-      ([a], [b]) => Object.keys(meta).indexOf(a) - Object.keys(meta).indexOf(b),
+      (a, b) =>
+        Number(b.managed) - Number(a.managed) ||
+        a.kind.localeCompare(b.kind) ||
+        a.name.localeCompare(b.name),
     )
-    .map(([id, c]) => {
-      const [name, desc, key, color] = Object.hasOwn(meta, id)
-        ? meta[id]
-        : [id, "", "box", ""];
-      if ((tab && !c[clients[tab - 1]]) || !match(id + " " + name + " " + desc))
-        return "";
+    .map((i) => {
+      const [name, desc, key, color] = Object.hasOwn(meta, i.name)
+        ? meta[i.name]
+        : [
+            i.name,
+            "",
+            i.kind === "MCP" ? "box" : "layers",
+            i.kind === "MCP" ? "blue" : "",
+          ];
+      const origin = i.managed ? "Harnexus" : "В " + label;
+      if (!match([name, desc, i.id, i.detail, origin].join(" "))) return "";
+      const canCheck =
+        client === "codex" && i.enabled && (i.mcp || i.kind === "MCP");
+      const result = checks.get(i.id);
+      let status = i.enabled
+        ? i.kind === "MCP"
+          ? "Настроен"
+          : "Включён"
+        : "Выключен";
+      if (result)
+        status =
+          {
+            connected: "На связи · " + result.count,
+            failed: "Ошибка",
+            authenticationRequired: "Нужен вход",
+            disabled: "Отключён",
+            starting: "Запускается",
+            busy: "Проверяю…",
+          }[result.status] || "Нет ответа";
+      const css = !i.enabled
+        ? "off"
+        : result && result.status !== "connected"
+          ? "wait"
+          : i.kind === "MCP" && !result
+            ? ""
+            : "status";
+      const action = canCheck
+        ? '<button class="probe" data-id="' +
+          esc(i.id) +
+          '" data-name="' +
+          esc(i.name) +
+          '" aria-label="Проверить ' +
+          esc(name) +
+          '" ' +
+          (result?.status === "busy" ? "disabled" : "") +
+          ">" +
+          icon("refresh") +
+          " Проверить</button>"
+        : "";
       return (
-        '<div class="row"><div class="item" title="' +
-        esc(id) +
-        '"><span class="tile ' +
+        '<div class="row inventory"><div class="item"><span class="tile ' +
         color +
         '">' +
         icon(key) +
         "</span><div><strong>" +
         esc(name) +
         "</strong><small>" +
-        esc(desc) +
+        esc([i.kind, desc || i.detail].filter(Boolean).join(" · ")) +
         "</small></div></div>" +
-        clients.map((k, i) => cell(labels[i], badge(c[k]))).join("") +
-        "</div>"
+        cell(
+          "Источник",
+          '<span class="' +
+            (i.managed ? "owned" : "off") +
+            '">' +
+            esc(origin) +
+            "</span>",
+        ) +
+        cell(
+          "Состояние",
+          '<span class="' + css + '">' + esc(status) + "</span>",
+        ) +
+        "<div>" +
+        action +
+        "</div></div>"
       );
     })
     .join("");
-  return (
-    (rows
-      ? '<div class="card"><div class="row head"><div>Интеграция</div><div>Codex<small>Harnexus</small></div><div>OpenCode<small>С учётом Harnexus</small></div><div>Codex<small>Основной ~/.codex</small></div></div>' +
+  return rows
+    ? '<div class="card"><div class="row head inventory"><div>Интеграция</div><div>Источник</div><div>Состояние</div><div></div></div>' +
         rows +
         "</div>"
-      : empty) +
-    '<p class="note">HTTP и stdio — способы подключения в настройках. Доступность серверов здесь не проверяется. Прочерк означает отсутствие записи. Облачные приложения ChatGPT в этот список не входят.</p>'
-  );
+    : empty;
 }
+$("#list").onclick = async (e) => {
+  const button = e.target.closest(".probe");
+  if (!button) return;
+  const { id, name } = button.dataset;
+  checks.set(id, { status: "busy" });
+  render();
+  try {
+    checks.set(id, await request("check", { name }));
+  } catch {
+    checks.set(id, { status: "unknown" });
+  }
+  render();
+};
 // Adapted from runkids/skillshare ui/src/lib/fileTree.ts (MIT, see Skillshare-LICENSE).
 function fileTree(paths) {
   const tree = [],
@@ -179,15 +255,24 @@ function catalog(match) {
         const s = map.get(r.path);
         return (
           '<details class="card"><summary><span class="tags">' +
-          (s.targets
-            .map((c) => (c === "codex" ? "Codex" : "OpenCode"))
-            .join(" · ") || "Нет ссылок") +
+          (s.external
+            ? s.linked
+              ? "В " + label
+              : "Выключен"
+            : s.linked
+              ? "Harnexus · подключён"
+              : "Harnexus · не подключён") +
           "</span><strong>" +
           esc(s.name) +
           "</strong><p>" +
           esc(s.description) +
           "</p></summary><pre>" +
-          esc(s.body) +
+          esc(
+            s.body ||
+              "Навык доступен через " +
+                label +
+                ". Его исходник не входит в Harnexus.",
+          ) +
           "</pre></details>"
         );
       })
@@ -201,6 +286,7 @@ function hooks(match) {
     sessionStart: "Начало сессии",
     userPromptSubmit: "Отправка запроса",
   };
+  if (client !== "codex") return "";
   const rows = data.hooks
     .map((h) => {
       const event = events[h.eventName] || h.eventName;
@@ -228,8 +314,7 @@ function hooks(match) {
       ? '<div class="card"><div class="row head hooks"><div>Обработчик</div><div>Событие и фильтр</div><div>Состояние</div></div>' +
         rows +
         "</div>"
-      : empty) +
-    "<p>В сборке OpenCode Context Mode работает как плагин. RTK вызывается по инструкции агента.</p>"
+      : empty) + ""
   );
 }
 function render() {
@@ -245,12 +330,12 @@ function render() {
 }
 async function request(path, obj) {
   const r = await fetch(
-    "/api/" + path,
+    "/api/" + path + (obj ? "" : "?client=" + client),
     obj
       ? {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(obj),
+          body: JSON.stringify({ ...obj, client }),
         }
       : {},
   );
@@ -267,12 +352,16 @@ function notify(text) {
 }
 async function reload() {
   $("#refresh").disabled = true;
+  $("#refresh").lastChild.textContent = " Обновляю…";
   try {
+    checks.clear();
     data = await request(hook ? "hooks" : skill ? "skills" : "state");
     if (skill)
       $("#folders").innerHTML = [
         ...new Set(
-          data.skills.map((s) => s.path.split("/").slice(0, -1).join("/")),
+          data.skills
+            .filter((s) => !s.external)
+            .map((s) => s.path.split("/").slice(0, -1).join("/")),
         ),
       ]
         .map((f) => '<option value="' + esc(f) + '"></option>')
@@ -283,6 +372,7 @@ async function reload() {
       "Не удалось обновить данные. Проверьте запуск панели.";
   } finally {
     $("#refresh").disabled = false;
+    $("#refresh").lastChild.textContent = " Обновить";
   }
 }
 $("input[type=search]").oninput = render;

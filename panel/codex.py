@@ -3,6 +3,20 @@
 import json
 import os
 import subprocess as sp
+import sys
+
+kind = sys.argv[1]
+operation, options = {
+    "hooks": ("hooks/list", {"cwds": [os.getcwd()]}),
+    "skills": ("skills/list", {"cwds": [os.getcwd()], "forceReload": True}),
+    "check": (
+        "mcpServerStatus/list",
+        {
+            "serverName": sys.argv[2] if len(sys.argv) > 2 else "",
+            "detail": "toolsAndAuthOnly",
+        },
+    ),
+}[kind]
 
 with sp.Popen(
     ["codex", "app-server"], stdin=sp.PIPE, stdout=sp.PIPE, text=True
@@ -17,7 +31,7 @@ with sp.Popen(
             },
         ),
         (0, "initialized", {}),
-        (2, "hooks/list", {"cwds": [os.getcwd()]}),
+        (2, operation, options),
     ]:
         message = {"method": method, "params": params}
         if number:
@@ -35,7 +49,39 @@ with sp.Popen(
     proc.stdin.close()
     proc.wait(timeout=10)
 
-hooks = response["result"]["data"][0]["hooks"]
+data = response["result"]["data"]
+if kind == "skills":
+    print(
+        json.dumps(
+            [
+                {
+                    k: s.get(k)
+                    for k in (
+                        "name",
+                        "description",
+                        "enabled",
+                        "pluginId",
+                        "scope",
+                        "path",
+                    )
+                }
+                for s in data[0]["skills"]
+            ]
+        )
+    )
+    sys.exit()
+if kind == "check":
+    row = next((x for x in data if x["name"] == sys.argv[2]), {})
+    status = row.get("runtimeStatus")
+    if row.get("toolsError"):
+        status = "failed"
+    elif row.get("tools"):
+        status = "connected"
+    print(
+        json.dumps({"status": status or "unknown", "count": len(row.get("tools", {}))})
+    )
+    sys.exit()
+hooks = data[0]["hooks"]
 for h in hooks:
     cmd = h.get("command", "")
     h["name"] = (

@@ -107,22 +107,27 @@ def main(action):
     if action == "validate":
         print("MCP ·", ", ".join(servers))
         return
-    codex = Path(os.environ["CODEX_HOME"]) / "config.toml"
+    codex = Path.home() / ".codex/config.toml"
     if action == "codex":
         add_codex(codex, servers)
         return
     if action != "check":
         raise ValueError("Ожидается validate, codex или check")
-    opencode = Path(os.environ["OPENCODE_CONFIG"])
-    if codex.exists():
+    if os.environ["HARNEXUS_CLIENT"] == "codex":
         actual = tomllib.loads(codex.read_text()).get("mcp_servers", {})
         for name, item in servers.items():
-            if any(actual.get(name, {}).get(k) != v for k, v in item.items()):
-                raise ValueError(f"Codex · проверьте настройки {name} в {codex}")
-    if opencode.exists():
-        actual = json.loads(opencode.read_text()).get("mcp", {}).get("servers")
+            if name not in actual:
+                raise ValueError(f"Codex · отсутствует {name}")
+            if any(actual[name].get(k) != v for k, v in item.items()):
+                print(f"Codex · {name} использует локальные настройки")
+    else:
+        actual = (
+            json.loads(Path(os.environ["OPENCODE_CONFIG"]).read_text())
+            .get("mcp", {})
+            .get("servers")
+        )
         if actual != opencode_servers(servers):
-            raise ValueError("OpenCode · обновите серверы через ./install.sh")
+            raise ValueError("OpenCode · обновите серверы через ./install.sh opencode")
 
 
 if __name__ == "__main__":

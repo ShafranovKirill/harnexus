@@ -26,7 +26,7 @@ class TestPanel(unittest.TestCase):
             config.write_text(
                 f"source: {skills}\nmode: merge\ntarget_naming: standard\ntargets:\n  codex:\n    path: {root}/codex/skills\n  opencode:\n    path: {root}/opencode/skills\n"
             )
-            with patch.multiple(server, SKILLS=skills, ROOT=root):
+            with patch.multiple(server, SKILLS=skills, ROOT=root, CODEX=root / "codex"):
                 data = {
                     "name": "check-panel",
                     "folder": "dev/api",
@@ -66,11 +66,54 @@ class TestPanel(unittest.TestCase):
             with patch.multiple(server, CODEX=root, HOME=root, ROOT=root, CONFIG=root):
                 (root / "opencode").mkdir()
                 (root / "opencode.json").rename(root / "opencode/opencode.json")
-                state = server.state()
+                with patch.object(
+                    server,
+                    "plugins",
+                    return_value=[
+                        {"pluginId": "figma@a", "name": "figma", "enabled": True}
+                    ],
+                ):
+                    state = server.state()
                 self.assertNotIn("SECRET", json.dumps(state))
                 self.assertEqual(
-                    state["servers"]["example"], {"codex": "http", "opencode": "off"}
+                    [x["name"] for x in state["items"]], ["example", "figma"]
                 )
+                self.assertTrue(state["items"][0]["enabled"])
+                self.assertFalse(state["items"][0]["managed"])
+                other = server.state("opencode")
+                self.assertNotIn("SECRET", json.dumps(other))
+                self.assertEqual(len(other["items"]), 1)
+                self.assertFalse(other["items"][0]["enabled"])
+
+    def test_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config.toml").write_text(
+                '[mcp_servers.context7]\nurl="https://example.test"'
+            )
+            (root / "codex-added.json").write_text('["context7","context-mode"]')
+            with (
+                patch.multiple(server, CODEX=root, ROOT=root),
+                patch.object(
+                    server,
+                    "plugins",
+                    return_value=[
+                        {
+                            "pluginId": "context-mode@context-mode",
+                            "name": "context-mode",
+                            "enabled": True,
+                        },
+                        {
+                            "pluginId": "example@user",
+                            "name": "example",
+                            "enabled": False,
+                        },
+                    ],
+                ),
+            ):
+                items = server.state()["items"]
+                self.assertEqual([i["managed"] for i in items], [True, True, False])
+                self.assertFalse(items[-1]["enabled"])
 
 
 if __name__ == "__main__":

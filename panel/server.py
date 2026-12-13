@@ -9,13 +9,13 @@ import threading
 import tomllib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 UI = Path(__file__).resolve().parent
 SKILLS = UI.parent / "skills"
 HOME = Path.home()
 ROOT = Path(os.environ["HARNEXUS_HOME"])
-CODEX = ROOT / "codex"
+CODEX = HOME / ".codex"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 LOCK = threading.Lock()
 HOST = "127.0.0.1:19420"
@@ -43,19 +43,6 @@ def read(path, warnings):
     return {}
 
 
-def codex_hooks(warnings):
-    try:
-        return json.loads(
-            sp.check_output(
-                [sys.executable, UI / "hooks.py"], timeout=12, stderr=sp.DEVNULL
-            )
-        )
-    except (OSError, sp.SubprocessError, ValueError):
-        pass
-    warnings.append("Codex не вернул данные о хуках. Проверьте /hooks в CLI.")
-    return []
-
-
 def catalog():
     for path in sorted(SKILLS.rglob("SKILL.md")):
         if (
@@ -71,7 +58,10 @@ def catalog():
         links = [
             client
             for client in ("codex", "opencode")
-            if (ROOT / client / "skills" / name).resolve() == path.parent
+            if (
+                (CODEX if client == "codex" else ROOT / client) / "skills" / name
+            ).resolve()
+            == path.parent
         ]
         yield {
             "name": name,
@@ -82,44 +72,144 @@ def catalog():
         }
 
 
-def state(hooks=False):
+def codex_query(kind, *args):
+    return json.loads(
+        sp.check_output(
+            [sys.executable, UI / "codex.py", kind, *args],
+            env={**os.environ, "CODEX_HOME": str(CODEX)},
+            timeout=20,
+            stderr=sp.DEVNULL,
+        )
+    )
+
+
+def plugins(cfg, warnings):
+    try:
+        return json.loads(
+            sp.check_output(
+                ["codex", "plugin", "list", "--json"],
+                env={**os.environ, "CODEX_HOME": str(CODEX)},
+                stderr=sp.DEVNULL,
+                timeout=18,
+            )
+        )["installed"]
+    except (OSError, sp.SubprocessError, ValueError, KeyError):
+        warnings.append(
+            "Не удалось получить список плагинов Codex. Показаны записи config.toml."
+        )
+        return [
+            {
+                "pluginId": key,
+                "name": key.split("@")[0],
+                "enabled": v.get("enabled", True),
+            }
+            for key, v in cfg.get("plugins", {}).items()
+        ]
+
+
+def state(client="codex", hooks=False):
     warnings = []
     if hooks:
-        return {
-            "hooks": codex_hooks(warnings) if (CODEX / "config.toml").exists() else [],
-            "warnings": warnings,
-        }
-    codex = read(CODEX / "config.toml", warnings)
-    personal = read(HOME / ".codex/config.toml", warnings)
-    user = read(CONFIG / "opencode/opencode.json", warnings)
-    overlay = read(ROOT / "opencode/opencode.json", warnings)
-    servers = {}
+        rows = []
+        if client == "codex":
+            try:
+                rows = codex_query("hooks")
+            except (OSError, sp.SubprocessError, ValueError):
+                warnings.append("Проверьте /hooks в Codex.")
+        return {"hooks": rows, "warnings": warnings}
+    items = []
 
-    def add(client, entries):
+    def add(entries, added):
         for name, cfg in entries.items():
             if isinstance(cfg, dict):
-                # Never expose credentials, command arguments, headers, paths or query strings.
-                servers.setdefault(name, {})[client] = (
-                    "off"
-                    if cfg.get("enabled") is False
-                    else "http"
-                    if cfg.get("url")
-                    else "stdio"
+                items.append(
+                    {
+                        "id": name,
+                        "name": name,
+                        "kind": "MCP",
+                        "managed": name in added,
+                        "enabled": cfg.get("enabled", True),
+                        "detail": "HTTP" if cfg.get("url") else "stdio",
+                    }
                 )
 
-    add("codex", codex.get("mcp_servers", {}))
-    add("personal", personal.get("mcp_servers", {}))
-    plugin = (
-        CODEX / "plugins/cache/context-mode/context-mode/2.2.17/.codex-plugin/mcp.json"
-    )
-    if codex.get("plugins", {}).get("context-mode@context-mode", {}).get("enabled"):
-        add("codex", read(plugin, warnings).get("mcpServers", {}))
-    for config in [user, overlay]:
-        mcp = config.get("mcp", {})
-        add("opencode", mcp.get("servers", mcp))
-    if any("context-mode" in str(p) for p in overlay.get("plugins", [])):
-        servers.setdefault("context-mode", {})["opencode"] = "plugin"
-    return {"servers": servers, "warnings": warnings}
+    if client == "codex":
+        cfg = read(CODEX / "config.toml", warnings)
+        receipt = ROOT / "codex-added.json"
+        added = json.loads(receipt.read_text()) if receipt.is_file() else []
+        add(cfg.get("mcp_servers", {}), added)
+        for plug in plugins(cfg, warnings):
+            key = plug["pluginId"]
+            cm = key == "context-mode@context-mode"
+            items.append(
+                {
+                    "id": key,
+                    "kind": "Плагин",
+                    "name": plug["name"],
+                    "detail": " · ".join(
+                        filter(None, [plug.get("marketplaceName"), plug.get("version")])
+                    ),
+                    "managed": cm and "context-mode" in added,
+                    "enabled": plug.get("enabled", False),
+                    "mcp": cm,
+                }
+            )
+    else:
+        user = read(CONFIG / "opencode/opencode.json", warnings)
+        overlay = read(ROOT / "opencode/opencode.json", warnings)
+
+        def entries(d):
+            mcp = d.get("mcp", {})
+            return mcp.get("servers", mcp)
+
+        add({**entries(user), **entries(overlay)}, entries(overlay))
+        for source in (user, overlay):
+            for value in source.get("plugins", source.get("plugin", [])):
+                if isinstance(value, list) and value:
+                    value = value[0]
+                if isinstance(value, str):
+                    name = Path(urlsplit(value).path).name
+                    items.append(
+                        {
+                            "id": name,
+                            "kind": "Плагин",
+                            "name": name,
+                            "detail": "",
+                            "managed": source is overlay,
+                            "enabled": True,
+                        }
+                    )
+    return {"items": items, "warnings": warnings}
+
+
+def skill_list(client):
+    warnings = []
+    rows = list(catalog())
+    for s in rows:
+        s["linked"] = client in s.pop("targets")
+    if client == "codex":
+        try:
+            for i, s in enumerate(codex_query("skills")):
+                if Path(s["path"]).resolve().is_relative_to(SKILLS):
+                    continue
+                source = s.get("pluginId") or {
+                    "system": "Системные",
+                    "user": "Личные",
+                    "repo": "Проект",
+                }.get(s["scope"], "Codex")
+                rows.append(
+                    {
+                        "name": s["name"],
+                        "path": f"{source}/{s['name']}-{i}",
+                        "description": s["description"],
+                        "body": "",
+                        "external": True,
+                        "linked": s["enabled"],
+                    }
+                )
+        except (OSError, sp.SubprocessError, ValueError):
+            warnings.append("Codex не вернул свои навыки. Показан каталог Harnexus.")
+    return {"skills": rows, "warnings": warnings}
 
 
 def create(data):
@@ -139,7 +229,8 @@ def create(data):
             "Заполните все поля. Для папок используйте буквы, цифры, дефис или подчёркивание."
         )
     if any(s["name"] == name for s in catalog()) or any(
-        os.path.lexists(ROOT / c / "skills" / name) for c in ("codex", "opencode")
+        os.path.lexists((CODEX if c == "codex" else ROOT / c) / "skills" / name)
+        for c in ("codex", "opencode")
     ):
         raise ValueError("Навык с таким именем уже есть.")
     dest = SKILLS / folder / name
@@ -184,10 +275,13 @@ class Handler(BaseHTTPRequestHandler):
                     ".svg": "image/svg+xml",
                 }[file.suffix],
             )
+        client = parse_qs(urlsplit(self.path).query).get("client", ["codex"])[0]
+        if client not in ("codex", "opencode"):
+            return self.send(400, {})
         if path == "/api/skills":
-            return self.send(200, {"skills": list(catalog()), "warnings": []})
+            return self.send(200, skill_list(client))
         if path in ("/api/state", "/api/hooks"):
-            return self.send(200, state(path.endswith("hooks")))
+            return self.send(200, state(client, path.endswith("hooks")))
         self.send(404, {})
 
     def do_POST(self):
@@ -197,19 +291,40 @@ class Handler(BaseHTTPRequestHandler):
             or self.headers.get("Content-Type") != "application/json"
         ):
             return self.send(403, {})
-        if self.path not in ("/api/create", "/api/sync"):
+        if self.path not in ("/api/create", "/api/sync", "/api/check"):
             return self.send(404, {})
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 65536:
                 return self.send(413, {"error": "Допустимо до 64 КБ."})
             data = json.loads(self.rfile.read(size))
+            client = data.get("client", "codex")
+            if client not in ("codex", "opencode"):
+                return self.send(400, {})
+            if self.path == "/api/check":
+                name = data["name"]
+                cfg = read(CODEX / "config.toml", [])
+                if client != "codex" or (
+                    name not in cfg.get("mcp_servers", {}) and name != "context-mode"
+                ):
+                    return self.send(400, {})
+                try:
+                    return self.send(200, codex_query("check", name))
+                except (OSError, sp.SubprocessError, ValueError):
+                    return self.send(200, {"status": "unknown", "count": 0})
             with LOCK:
                 if self.path == "/api/create":
                     create(data)
                 else:
+                    if not (ROOT / "skillshare" / (client + ".yaml")).is_file():
+                        return self.send(
+                            409,
+                            {
+                                "error": f"Сначала установите выбранный клиент через ./install.sh {client}"
+                            },
+                        )
                     sp.run(
-                        [ROOT / "bin/skillshare", "sync", "-g"],
+                        [UI.parent / "skills.sh", "sync", client],
                         check=True,
                         timeout=60,
                         stdout=sp.DEVNULL,

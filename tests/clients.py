@@ -14,7 +14,9 @@ root = Path(os.environ["HARNEXUS_HOME"])
 def expected(client):
     return {
         p.parent.name
-        for p in (root / client / "skills").glob("*/SKILL.md")
+        for p in (
+            (Path.home() / ".codex" if client == "codex" else root / client) / "skills"
+        ).glob("*/SKILL.md")
         if p.parent.is_symlink()
         and p.resolve().is_relative_to(Path("skills").resolve())
     }
@@ -30,7 +32,7 @@ def verify(client, names):
     print(client, "· навыков Harnexus обнаружено", len(wanted))
 
 
-if (root / "codex/config.toml").exists():
+if os.environ["HARNEXUS_CLIENT"] == "codex":
     with sp.Popen(
         ["codex", "app-server"], stdin=sp.PIPE, stdout=sp.PIPE, text=True
     ) as p:
@@ -62,7 +64,7 @@ if (root / "codex/config.toml").exists():
             [s["name"] for s in reply["result"]["data"][0]["skills"] if s["enabled"]],
         )
 
-if Path(os.environ["OPENCODE_CONFIG"]).exists():
+if os.environ["HARNEXUS_CLIENT"] == "opencode":
     env = dict(os.environ, OPENCODE_PASSWORD=secrets.token_urlsafe(32))
     with sp.Popen(
         ["opencode", "serve", "--hostname", "127.0.0.1", "--port", "0"],

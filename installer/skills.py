@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 root = Path(os.environ["HARNEXUS_HOME"])
-clients = sys.argv[1:]
+client = sys.argv[1]
+target = (Path.home() / ".codex" if client == "codex" else root / client) / "skills"
 source = Path("skills").resolve(strict=True)
 config = Path(os.environ["SKILLSHARE_CONFIG"])
 config.parent.mkdir(parents=True, exist_ok=True)
@@ -24,25 +25,19 @@ if config.exists():
     targets = json.loads(
         sp.check_output(["skillshare", "target", "list", "-g", "--json"])
     )
-    known = {item["name"] for item in targets["targets"]}
-    for client in clients:
-        if client not in known:
-            sp.run(
-                ["skillshare", "target", "add", client, root / client / "skills", "-g"],
-                check=True,
-            )
+    if (
+        len(targets["targets"]) != 1
+        or targets["targets"][0]["name"] != client
+        or Path(targets["targets"][0]["path"]) != target
+    ):
+        sys.exit(f"Проверьте единственную цель {client} в {config}")
 else:
-    # JSON string quoting is valid YAML, including paths containing spaces.
     lines = [
         "source: " + json.dumps(str(source), ensure_ascii=False),
         "mode: merge",
         "target_naming: standard",
         "targets:",
+        f"  {client}:",
+        "    path: " + json.dumps(str(target), ensure_ascii=False),
     ]
-    for client in clients:
-        target = root / client / "skills"
-        lines += [
-            f"  {client}:",
-            "    path: " + json.dumps(str(target), ensure_ascii=False),
-        ]
     config.write_text("\n".join(lines) + "\n")

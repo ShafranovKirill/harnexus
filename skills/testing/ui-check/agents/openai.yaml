@@ -1,0 +1,6 @@
+interface:
+  display_name: "Проверка интерфейса"
+  short_description: "Проверь фильтры каталога на телефоне и компьютере."
+  default_prompt: "$ui-check Проверь фильтры каталога на телефоне и компьютере."
+policy:
+  allow_implicit_invocation: false

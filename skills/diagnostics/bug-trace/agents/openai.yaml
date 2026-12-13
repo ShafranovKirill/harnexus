@@ -1,0 +1,6 @@
+interface:
+  display_name: "Поиск причины ошибки"
+  short_description: "Почему после обновления страницы корзина становится пустой?"
+  default_prompt: "$bug-trace Почему после обновления страницы корзина становится пустой?"
+policy:
+  allow_implicit_invocation: false

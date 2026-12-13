@@ -33,17 +33,6 @@ if any(h.get("command") == "rtk hook codex" for g in groups for h in g["hooks"])
     present.touch()
 else:
     present.unlink(missing_ok=True)
-receipt = root / "codex-added.json"
-added = json.loads(receipt.read_text()) if receipt.exists() else []
-for f in Path("mcp").glob("*.toml"):
-    if f.stem not in data.get("mcp_servers", {}) and f.stem not in added:
-        added.append(f.stem)
-if (
-    "context-mode@context-mode" not in data.get("plugins", {})
-    and "context-mode" not in added
-):
-    added.append("context-mode")
-receipt.write_text(json.dumps(added))
 if state is None:
     updated = raw + "\n" + Path("installer/codex.toml").read_text()
     tomllib.loads(updated)

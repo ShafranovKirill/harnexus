@@ -1,0 +1,6 @@
+interface:
+  display_name: "Влияние изменений"
+  short_description: "Что затронет переименование поля orderId?"
+  default_prompt: "$change-impact Что затронет переименование поля orderId?"
+policy:
+  allow_implicit_invocation: false

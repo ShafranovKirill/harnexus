@@ -1,0 +1,6 @@
+interface:
+  display_name: "Карта функции"
+  short_description: "Проследи сохранение заказа от кнопки до базы данных."
+  default_prompt: "$feature-map Проследи сохранение заказа от кнопки до базы данных."
+policy:
+  allow_implicit_invocation: false

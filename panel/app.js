@@ -223,59 +223,70 @@ $("#list").onclick = async (e) => {
   render();
 };
 // Adapted from runkids/skillshare ui/src/lib/fileTree.ts (MIT, see Skillshare-LICENSE).
-function fileTree(paths) {
-  const tree = [],
-    seen = new Set();
-  for (const path of paths) {
-    const parts = path.split("/");
-    for (let i = 0; i < parts.length - 1; i++) {
-      const dir = parts.slice(0, i + 1).join("/");
-      if (!seen.has(dir)) {
-        seen.add(dir);
-        tree.push({ path: dir, folder: true });
-      }
-    }
-    tree.push({ path, folder: false });
-  }
-  return tree;
+function folder(name) {
+  return { name, count: 0, children: new Map(), skills: [] };
 }
-function catalog(match) {
-  const skills = data.skills.filter((s) => match(s.path + " " + s.description));
-  const map = new Map(skills.map((s) => [s.path, s]));
+function catalog(match, searching) {
+  const personal = folder("Личное"),
+    bundle = folder("Harnexus");
+  for (const s of data.skills) {
+    let node = s.external ? personal : bundle;
+    if (!match([node.name, s.path, s.name, s.description].join(" "))) continue;
+    node.count++;
+    const parts = s.path.split("/").slice(0, -1);
+    if (s.external && parts[0] === "Личные") parts.shift();
+    for (const part of parts) {
+      if (!node.children.has(part)) node.children.set(part, folder(part));
+      node = node.children.get(part);
+      node.count++;
+    }
+    node.skills.push(s);
+  }
+  function renderSkill(s) {
+    const tag = s.external
+      ? s.linked
+        ? "В " + label
+        : "Выключен"
+      : s.linked
+        ? "Подключён"
+        : "Не подключён";
+    return (
+      '<details class="skill-entry"><summary><span class="tags">' +
+      esc(tag) +
+      "</span><strong>" +
+      esc(s.name) +
+      '</strong></summary><div class="skill-info"><p>' +
+      esc(s.description) +
+      "</p>" +
+      (s.body ? "<pre>" + esc(s.body) + "</pre>" : "") +
+      "</div></details>"
+    );
+  }
+  function renderFolder(node, root = false) {
+    const content =
+      Array.from(node.children.values(), (child) => renderFolder(child)).join(
+        "",
+      ) + node.skills.map(renderSkill).join("");
+    return (
+      '<details class="branch' +
+      (root ? " card" : "") +
+      '"' +
+      (searching ? " open" : "") +
+      "><summary>" +
+      icon("folder") +
+      "<strong>" +
+      esc(node.name) +
+      '</strong><span class="count">' +
+      node.count +
+      '</span></summary><div class="children">' +
+      (content || '<div class="empty">Навыков пока нет</div>') +
+      "</div></details>"
+    );
+  }
   return (
-    fileTree([...map.keys()])
-      .map((r) => {
-        if (r.folder)
-          return (
-            '<div class="folder label">' +
-            icon("folder") +
-            esc(r.path) +
-            "</div>"
-          );
-        const s = map.get(r.path);
-        return (
-          '<details class="card"><summary><span class="tags">' +
-          (s.external
-            ? s.linked
-              ? "В " + label
-              : "Выключен"
-            : s.linked
-              ? "Harnexus · подключён"
-              : "Harnexus · не подключён") +
-          "</span><strong>" +
-          esc(s.name) +
-          "</strong><p>" +
-          esc(s.description) +
-          "</p></summary><pre>" +
-          esc(
-            s.body ||
-              "Навык доступен через " +
-                label +
-                ". Его исходник не входит в Harnexus.",
-          ) +
-          "</pre></details>"
-        );
-      })
+    [personal, bundle]
+      .filter((node) => !searching || node.count)
+      .map((node) => renderFolder(node, true))
       .join("") || empty
   );
 }
@@ -322,7 +333,7 @@ function render() {
   const q = $("input[type=search]").value.toLowerCase().trim();
   const match = (text) => text.toLowerCase().includes(q);
   $("#list").innerHTML = skill
-    ? catalog(match)
+    ? catalog(match, Boolean(q))
     : hook
       ? hooks(match)
       : matrix(match);

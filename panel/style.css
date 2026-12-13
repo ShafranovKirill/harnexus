@@ -312,11 +312,64 @@ details + details {
   font-size: 13px;
   margin: 16px 0;
 }
-.folder {
+
+.branch.card + .branch.card {
+  margin-top: 12px;
+}
+.branch > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.branch > summary::-webkit-details-marker {
+  display: none;
+}
+.branch > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  margin-right: 7px;
+  flex-shrink: 0;
+}
+.branch[open] > summary::before {
+  transform: rotate(45deg);
+}
+.branch > summary svg {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+}
+.branch > summary:hover,
+.skill-entry > summary:hover {
+  background: #f8f8ff;
+}
+.branch > summary .count {
+  margin-left: auto;
+  border-radius: 20px;
+  padding: 2px 10px;
+  color: var(--accent);
+  background: var(--pale);
+  font-size: 13px;
   font-weight: 600;
-  margin: 22px 0 10px;
-  color: #575f74;
+}
+.children {
+  border-top: 1px solid var(--line);
+  padding-left: clamp(8px, 2vw, 26px);
   font-size: 14px;
+}
+.children summary {
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+.skill-info p {
+  margin: 0;
+  padding: 0 18px 14px;
+  overflow-wrap: anywhere;
 }
 summary {
   cursor: pointer;
@@ -324,9 +377,6 @@ summary {
 }
 summary strong {
   margin-left: 6px;
-}
-summary p {
-  margin-left: 20px;
 }
 pre {
   white-space: pre-wrap;

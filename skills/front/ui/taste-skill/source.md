@@ -1,0 +1,1 @@
+../../../../vendor/front/taste-skill/skills/taste-skill/SKILL.md

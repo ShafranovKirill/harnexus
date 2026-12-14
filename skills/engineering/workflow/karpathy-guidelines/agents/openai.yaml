@@ -1,0 +1,5 @@
+interface:
+  display_name: "Karpathy Guidelines"
+  short_description: "простота и точечные правки кода"
+policy:
+  allow_implicit_invocation: false

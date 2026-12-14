@@ -1,0 +1,1 @@
+../../../../vendor/front/impeccable/.agents/skills/impeccable/SKILL.md

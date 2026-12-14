@@ -1,0 +1,5 @@
+interface:
+  display_name: "Cloudflare Skills"
+  short_description: "Workers, инфраструктура и сервисы Cloudflare"
+policy:
+  allow_implicit_invocation: false

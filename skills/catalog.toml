@@ -1,0 +1,143 @@
+[impeccable]
+title = "Impeccable"
+categories = ["front/ui"]
+repo = "vendor/front/impeccable"
+modules = ".agents/skills/impeccable"
+license = "Apache-2.0"
+dependencies = "Node.js для утилит"
+
+[taste-skill]
+title = "Taste Skill"
+categories = ["front/ui"]
+repo = "vendor/front/taste-skill"
+modules = "skills/taste-skill"
+license = "MIT"
+dependencies = "Node.js для утилит"
+
+[ui-ux-pro-max]
+title = "UI UX Pro Max"
+categories = ["front/ui", "front/ux"]
+repo = "vendor/front/ui-ux-pro-max-skill"
+modules = ".claude/skills/ui-ux-pro-max"
+license = "MIT"
+dependencies = "Python 3 для поиска"
+
+[interface-design]
+title = "Interface Design"
+categories = ["front/ux"]
+repo = "vendor/front/interface-design"
+modules = ".claude/skills/interface-design"
+license = "MIT"
+dependencies = "—"
+
+[frontend-design]
+title = "Anthropic Frontend Design"
+categories = ["front/ui"]
+repo = "vendor/frontend-design"
+modules = "skills/frontend-design"
+license = "Apache-2.0"
+dependencies = "—"
+
+[vercel-agent-skills]
+title = "Vercel Agent Skills"
+categories = ["front/engineering"]
+repo = "vendor/vercel-agent-skills"
+modules = "skills/*"
+license = "MIT (README)"
+dependencies = "Node.js, Vercel CLI для деплоя"
+
+[matt-pocock]
+title = "Matt Pocock Skills"
+categories = ["engineering/architecture"]
+repo = "vendor/matt-pocock"
+modules = "skills/*/*"
+license = "MIT"
+dependencies = "Git, gh для GitHub"
+
+[addy-osmani]
+title = "Addy Osmani Agent Skills"
+categories = ["engineering/architecture"]
+repo = "vendor/addy-osmani"
+modules = "skills/*"
+license = "MIT"
+dependencies = "зависят от модуля, включая DevTools"
+
+[superpowers]
+title = "Superpowers"
+categories = ["engineering/workflow"]
+repo = "vendor/superpowers"
+modules = "skills/*"
+license = "MIT"
+dependencies = "Git, Bash для утилит"
+
+[karpathy-guidelines]
+title = "Karpathy Guidelines"
+categories = ["engineering/workflow"]
+repo = "vendor/karpathy-guidelines"
+modules = "skills/karpathy-guidelines"
+license = "MIT (README)"
+dependencies = "—"
+
+[elixir-phoenix-skills]
+title = "Elixir Phoenix Skills"
+categories = ["backend/elixir"]
+repo = "vendor/elixir-phoenix-skills"
+modules = "skills/*"
+license = "MIT"
+dependencies = "Elixir, Mix"
+
+[usage-rules]
+title = "Usage Rules"
+categories = ["backend/elixir"]
+repo = "vendor/usage-rules"
+modules = ""
+license = "MIT"
+dependencies = "Elixir, Mix, usage_rules"
+
+[supabase-agent-skills]
+title = "Supabase Agent Skills"
+categories = ["database/postgresql"]
+repo = "vendor/supabase-agent-skills"
+modules = "skills/*"
+license = "MIT"
+dependencies = "PostgreSQL, Supabase CLI для операций"
+
+[trail-of-bits]
+title = "Trail of Bits Skills"
+categories = ["security"]
+repo = "vendor/trail-of-bits"
+modules = "plugins/*/skills/*"
+license = "CC-BY-SA-4.0"
+dependencies = "зависят от модуля, включая Python и Semgrep"
+
+[codex-security]
+title = "OpenAI Codex Security"
+categories = ["security"]
+repo = "vendor/codex-security"
+modules = "plugins/codex-security/skills/*"
+license = "Apache-2.0"
+dependencies = "часть модулей требует Codex Security, Python или облачный доступ"
+
+[sentry]
+title = "Sentry Skills"
+categories = ["quality/code-review"]
+repo = "vendor/sentry"
+modules = "skills/*"
+license = "Apache-2.0"
+dependencies = "Git, gh и доступ к сервисам для отдельных модулей"
+
+[playwright-interactive]
+title = "OpenAI Playwright Interactive"
+categories = ["quality/browser-testing"]
+repo = "vendor/playwright-interactive"
+modules = "skills/.curated/playwright-interactive"
+license = "Apache-2.0"
+dependencies = "js_repl, Node.js, Playwright, браузер"
+
+[cloudflare]
+title = "Cloudflare Skills"
+categories = ["infrastructure"]
+repo = "vendor/cloudflare"
+modules = "skills/*"
+license = "Apache-2.0"
+dependencies = "Node.js, Wrangler и доступ для операций"

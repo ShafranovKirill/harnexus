@@ -1,0 +1,5 @@
+interface:
+  display_name: "Trail of Bits Skills"
+  short_description: "защитный аудит кода и конфигураций"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,1 @@
+../../../../vendor/front/ui-ux-pro-max-skill/.claude/skills/ui-ux-pro-max/SKILL.md

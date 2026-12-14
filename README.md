@@ -83,9 +83,62 @@ opencode --standalone
 - По умолчанию `HARNEXUS_HOME` равен `~/.local/share/harnexus`. Если задан `XDG_DATA_HOME`, используется `$XDG_DATA_HOME/harnexus`.
 - Если GUI уже открыт, после обновления перезапустите его и проверьте список MCP. Убедитесь, что приложение использует тот же профиль и видит Node, `npx` и локальные команды в PATH. Проверка CLI запускает отдельный процесс.
 
-## Дополнительные навыки
+## Навыки по запросу
 
-Установка работает с пустой папкой `skills/`. Для проверки нового навыка положите его в `skills/<имя>/SKILL.md`, затем выполните `./skills.sh sync codex` или `./skills.sh sync opencode`. Команда создаёт ссылки только для выбранного клиента. Существующие личные файлы сохраняются. Чтобы отключить навык, удалите только его ссылку в `~/.codex/skills/` или `$HARNEXUS_HOME/opencode/skills/`. Штатные навыки клиентов и плагинов не меняются.
+Обычная установка скачивает закреплённые версии 17 источников и подключает их к выбранному клиенту. В Git Harnexus хранятся [адреса подмодулей](.gitmodules), указатели на коммиты и небольшие точки входа. Исходники остаются в отдельных репозиториях под `vendor/`. Usage Rules скачивается отдельно как инструмент. Запуск клиента не обновляет подмодули.
+
+Если нужен только один источник, клонируйте Harnexus без `--recurse-submodules` и выполните `./skills.sh enable impeccable codex` вместо полной установки. Для OpenCode нужен подключённый профиль Harnexus. Отключение сохраняет файлы подмодуля на диске для повторного использования.
+
+Клиенты видят [справочник](skills/harnexus-catalog/SKILL.md) и краткие описания подключённых точек входа. Для поиска спросите «Какие навыки есть для PostgreSQL?» или «Покажи доступные frontend-скиллы». Для работы укажите «Используй строго Interface Design» или «Используй UI UX Pro Max и Taste Skill». Самый надёжный явный вызов в Codex — `$interface-design`. В Codex у внешних навыков стоит `allow_implicit_invocation: false`. OpenCode получает правило `ask` для каждого внешнего ID при установке профиля. Подтверждение регулирует вызов инструмента skill. Оно не ограничивает прямое чтение файлов агентом.
+
+### Каталог
+
+[Метаданные](skills/catalog.toml) задают категории, лицензии, зависимости и пути. `info` читает имена и описания из заголовков оригиналов. Полный текст выбранного модуля выдаёт `read`. Имена модулей уникальны внутри источника. Например, `matt-pocock code-review` и `sentry code-review` выбираются независимо. UI UX Pro Max имеет одну точку входа и [ссылку из UX](skills/front/ux/ui-ux-pro-max).
+
+| Категория | Источники |
+| --- | --- |
+| front/ui | Impeccable, Taste Skill, UI UX Pro Max, Anthropic Frontend Design |
+| front/ux | Interface Design, UI UX Pro Max |
+| front/engineering | Vercel Agent Skills |
+| engineering/architecture | Matt Pocock Skills, Addy Osmani Agent Skills |
+| engineering/workflow | Superpowers, Karpathy Guidelines |
+| backend/elixir | Elixir Phoenix Skills, [Usage Rules](skills/backend/elixir/usage-rules/README.md) как библиотека Mix |
+| database/postgresql | Supabase Agent Skills |
+| security | Trail of Bits Skills, OpenAI Codex Security |
+| quality/code-review | Sentry Skills |
+| quality/browser-testing | OpenAI Playwright Interactive |
+| infrastructure | Cloudflare Skills |
+
+### Управление
+
+По умолчанию выбран Codex. Последним аргументом можно передать `opencode`. После изменения ссылок откройте новую сессию клиента.
+
+```bash
+./skills.sh list
+./skills.sh list front/ux opencode
+./skills.sh list PostgreSQL
+./skills.sh info matt-pocock
+./skills.sh read matt-pocock improve-codebase-architecture
+./skills.sh read interface-design
+./skills.sh versions
+./skills.sh fetch usage-rules
+./skills.sh fetch all
+./skills.sh enable impeccable codex
+./skills.sh disable impeccable codex
+./skills.sh sync codex
+./skills.sh sync opencode
+./skills.sh front codex
+./skills.sh check codex
+./skills.sh check impeccable codex
+./skills.sh update impeccable
+./skills.sh update all
+./skills.sh uninstall opencode
+```
+
+- `fetch` загружает закреплённую версию без подключения. `front` синхронизирует только frontend. `sync` учитывает отключения в `$HARNEXUS_HOME/disabled-skills/<клиент>` и подключает также локальные `skills/<имя>/SKILL.md`. Занятые пользовательские пути сохраняются.
+- `update` получает HEAD исходного репозитория и переключает чистый подмодуль на новую ревизию. Локальные изменения, включая неотслеживаемые и игнорируемые файлы, либо расхождение с индексом останавливают операцию. Обновляйте вне активных сессий. Проверьте `git diff --submodule=diff -- vendor/front/impeccable`, лицензию, инструкции и скрипты. Закрепите проверенную версию через `git add vendor/front/impeccable`, выполните `./skills.sh check codex` и закоммитьте указатель. До закрепления новой версии проверка сообщает о расхождении. При смене версии Harnexus сверяйте `versions` и локальные правки до переключения подмодулей.
+- `uninstall` удаляет только ссылки Harnexus на навыки выбранного клиента. Исходники, настройки отключений, личные навыки и MCP остаются. Для проверки обнаружения после активации профиля используйте `python3 tests/clients.py --skills-only`. Для тестов каталога — `python3 -m unittest discover -s tests -p test_skills.py`.
+- Плагины, глобальные методологии, хуки и скрипты внешних источников не устанавливаются и не запускаются менеджером. Проверка структуры и статический поиск рискованных действий не гарантируют безопасность кода. Перед запуском проверяйте конкретные команды, доступ к сети, секретам и файлам. Некоторые модули требуют дополнительных инструментов или сервиса. В частности, Playwright Interactive требует `js_repl`, а часть Codex Security использует инфраструктуру плагина. Установка обеспечивает доступ к инструкциям, без автоматической настройки этих зависимостей.
 
 ## Структура
 
@@ -93,7 +146,7 @@ opencode --standalone
 |---|---|
 | [mcp/](mcp/) | Один TOML на сервер для обоих клиентов |
 | [installer/](installer/) | Установка зависимостей, конфигурации Codex и OpenCode, хуки |
-| [skills/](skills/) | Пустая папка для будущих навыков |
+| [skills/](skills/) | Каталог и точки входа навыков |
 | [tests/](tests/) | Проверки установки |
 | [lab/](lab/) | Отдельные эксперименты Codex, в обычной установке не участвуют |
 
@@ -124,6 +177,6 @@ opencode --standalone
 - `./install.sh auto-index` по отдельному выбору включает auto_index, auto_watch и watcher_enabled **для всех клиентов CBM учётной записи**. Учитывайте лимит auto_index_limit, обычно 50 000 файлов. Ранее выключенный watcher_enabled требует перезапуска daemon после закрытия сессий. Для возврата используйте `codebase-memory-mcp config set ИМЯ ПРЕЖНЕЕ_ЗНАЧЕНИЕ`. Сам установщик эти настройки не меняет.
 - Проверки Codex без модели после активации — `timeout 30 python3 tests/smoke.py` и `python3 tests/watch.py`. Первая проверяет сохранение и изоляцию меток. Вторая открывает временный репозиторий и проверяет смену вызова через настоящий watcher, затем удаляет свой индекс.
 - Перед изменениями Codex создаётся приватный снимок существующих config.toml, hooks.json, AGENTS.md и RTK.md в `~/.local/share/harnexus/backup.*` или соответствующем XDG_DATA_HOME. Сохраните путь из терминала. Снимок может содержать личные настройки. Не отправляйте его в Git.
-- Для отката завершите клиент и сравните файлы со снимком до установки. Верните прежние настройки с учётом последующих правок. Уберите только созданные сборкой ссылки из ~/.codex/skills и подключение codex.bash, если его добавляли. Каталог данных Harnexus сам по себе не содержит всех изменений. Общие базы CBM, Context Mode и Yaak остаются.
+- Для отката завершите клиент и сравните файлы со снимком до установки. Верните прежние настройки с учётом последующих правок. Выполните `./skills.sh uninstall codex` и уберите подключение codex.bash, если его добавляли. Каталог данных Harnexus сам по себе не содержит всех изменений. Общие базы CBM, Context Mode и Yaak остаются.
 
 [Первоначальные замеры Codex](REPORT.md) и [лаборатория](lab/README.md) сохранены отдельно. Уменьшение вывода команды не гарантирует уменьшения расхода токенов за задачу. Сравнение стоимости двух клиентов не проводилось.

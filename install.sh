@@ -13,6 +13,7 @@ root=$HARNEXUS_HOME
 context_version=2.2.17
 case "$action" in
   check)
+    ./skills.sh check "$client"
     python3 -m installer.servers check
     if [[ $client == codex ]]; then python3 tests/profile.py; fi
     exec python3 tests/clients.py ;;
@@ -34,5 +35,6 @@ python3 -c 'import tomllib'
 python3 -m installer.servers validate
 source installer/runtime.sh
 source "installer/$client.sh"
+./skills.sh sync "$client"
 echo "Готово. Для этой оболочки выполните source ./activate.sh $client"
 if [[ $client == codex ]]; then echo "Проверьте доверие в /hooks."; fi

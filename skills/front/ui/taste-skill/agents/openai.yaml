@@ -1,0 +1,5 @@
+interface:
+  display_name: "Taste Skill"
+  short_description: "По запросу — композиция и визуальный стиль"
+policy:
+  allow_implicit_invocation: false

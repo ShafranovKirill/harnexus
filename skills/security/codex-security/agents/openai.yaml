@@ -1,0 +1,5 @@
+interface:
+  display_name: "OpenAI Codex Security"
+  short_description: "политики безопасности и проверка исправлений"
+policy:
+  allow_implicit_invocation: false

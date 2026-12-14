@@ -1,0 +1,5 @@
+interface:
+  display_name: "Vercel Agent Skills"
+  short_description: "React, Next.js и веб-производительность"
+policy:
+  allow_implicit_invocation: false

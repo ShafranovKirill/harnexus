@@ -1,0 +1,5 @@
+interface:
+  display_name: "Anthropic Frontend Design"
+  short_description: "дизайн и реализация веб-интерфейсов"
+policy:
+  allow_implicit_invocation: false

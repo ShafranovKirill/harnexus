@@ -1,0 +1,54 @@
+[submodule "vendor/front/impeccable"]
+	path = vendor/front/impeccable
+	url = https://github.com/pbakaus/impeccable.git
+[submodule "vendor/front/interface-design"]
+	path = vendor/front/interface-design
+	url = https://github.com/Dammyjay93/interface-design.git
+[submodule "vendor/front/ui-ux-pro-max-skill"]
+	path = vendor/front/ui-ux-pro-max-skill
+	url = https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git
+[submodule "vendor/front/taste-skill"]
+	path = vendor/front/taste-skill
+	url = https://github.com/Leonxlnx/taste-skill.git
+[submodule "vendor/frontend-design"]
+	path = vendor/frontend-design
+	url = https://github.com/anthropics/skills.git
+[submodule "vendor/vercel-agent-skills"]
+	path = vendor/vercel-agent-skills
+	url = https://github.com/vercel-labs/agent-skills.git
+[submodule "vendor/matt-pocock"]
+	path = vendor/matt-pocock
+	url = https://github.com/mattpocock/skills.git
+[submodule "vendor/addy-osmani"]
+	path = vendor/addy-osmani
+	url = https://github.com/addyosmani/agent-skills.git
+[submodule "vendor/superpowers"]
+	path = vendor/superpowers
+	url = https://github.com/obra/superpowers.git
+[submodule "vendor/karpathy-guidelines"]
+	path = vendor/karpathy-guidelines
+	url = https://github.com/multica-ai/andrej-karpathy-skills.git
+[submodule "vendor/elixir-phoenix-skills"]
+	path = vendor/elixir-phoenix-skills
+	url = https://github.com/igmarin/elixir-phoenix-skills.git
+[submodule "vendor/usage-rules"]
+	path = vendor/usage-rules
+	url = https://github.com/ash-project/usage_rules.git
+[submodule "vendor/supabase-agent-skills"]
+	path = vendor/supabase-agent-skills
+	url = https://github.com/supabase/agent-skills.git
+[submodule "vendor/trail-of-bits"]
+	path = vendor/trail-of-bits
+	url = https://github.com/trailofbits/skills.git
+[submodule "vendor/codex-security"]
+	path = vendor/codex-security
+	url = https://github.com/openai/codex-security.git
+[submodule "vendor/sentry"]
+	path = vendor/sentry
+	url = https://github.com/getsentry/skills.git
+[submodule "vendor/playwright-interactive"]
+	path = vendor/playwright-interactive
+	url = https://github.com/openai/skills.git
+[submodule "vendor/cloudflare"]
+	path = vendor/cloudflare
+	url = https://github.com/cloudflare/skills.git

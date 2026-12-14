@@ -1,0 +1,5 @@
+interface:
+  display_name: "Addy Osmani Agent Skills"
+  short_description: "архитектура, качество и производительность"
+policy:
+  allow_implicit_invocation: false

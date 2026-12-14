@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
-[[ ${1:-} == sync ]] || { echo 'skills.sh sync [codex|opencode]' >&2; exit 2; }
-source ./activate.sh "${2:-codex}"
-exec python3 installer/skills.py
+cd "$(dirname "$(realpath "$0")")"
+client=codex
+if (( $# > 1 )) && [[ ${!#} == codex || ${!#} == opencode ]]; then
+  client=${!#}
+  set -- "${@:1:$#-1}"
+fi
+source ./activate.sh "$client"
+exec python3 -m installer.skills "$@"

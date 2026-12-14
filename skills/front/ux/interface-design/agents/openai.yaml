@@ -1,0 +1,5 @@
+interface:
+  display_name: "Interface Design"
+  short_description: "По запросу — проектирование рабочих кабинетов и админок"
+policy:
+  allow_implicit_invocation: false

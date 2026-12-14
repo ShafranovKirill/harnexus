@@ -1,0 +1,5 @@
+interface:
+  display_name: "Superpowers"
+  short_description: "планирование, отладка и TDD"
+policy:
+  allow_implicit_invocation: false

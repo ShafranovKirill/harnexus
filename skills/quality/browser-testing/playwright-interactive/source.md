@@ -1,0 +1,1 @@
+../../../../vendor/playwright-interactive/skills/.curated/playwright-interactive/SKILL.md

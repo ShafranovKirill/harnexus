@@ -1,0 +1,5 @@
+interface:
+  display_name: "OpenAI Playwright Interactive"
+  short_description: "интерактивная проверка браузера и Electron"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,1 @@
+../../../../vendor/front/interface-design/.claude/skills/interface-design/SKILL.md

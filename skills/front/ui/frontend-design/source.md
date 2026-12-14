@@ -1,0 +1,1 @@
+../../../../vendor/frontend-design/skills/frontend-design/SKILL.md

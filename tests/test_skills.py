@@ -1,7 +1,11 @@
+import os
+import subprocess as sp
 import tempfile
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
+from installer import skills
 from installer.skills import connect
 
 
@@ -30,3 +34,151 @@ class OptionalSkills(unittest.TestCase):
             with self.assertRaises(ValueError):
                 connect(root / "skills", root / "client")
             self.assertEqual((root / "client/example/SKILL.md").read_text(), "client")
+
+    def test_front_catalog_is_explicit_and_unique(self):
+        front = Path(__file__).resolve().parents[1] / "skills/front"
+        names = {"impeccable", "interface-design", "ui-ux-pro-max", "taste-skill",
+                 "frontend-design", "vercel-agent-skills"}
+        self.assertEqual((front / "ux/ui-ux-pro-max").resolve(), front / "ui/ui-ux-pro-max")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)
+            for _ in range(2):
+                self.assertEqual(connect(front, target), len(names))
+            self.assertEqual({link.name for link in target.iterdir()}, names)
+            for link in target.iterdir():
+                self.assertIn(f"name: {link.name}\n", (link / "SKILL.md").read_text())
+                self.assertIn("allow_implicit_invocation: false",
+                              (link / "agents/openai.yaml").read_text())
+                resource = "catalog" if link.name == "vercel-agent-skills" else "source.md"
+                self.assertTrue((link / resource).is_symlink())
+
+
+class Catalog(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.env = dict(os.environ, HOME=tmp.name, XDG_DATA_HOME=tmp.name + "/data")
+
+    def cli(self, *args, success=True):
+        result = sp.run([skills.ROOT / "skills.sh", *args], env=self.env,
+                        capture_output=True, text=True, cwd=self.root)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+        return result.stdout
+
+    def test_pins_and_unique_categories(self):
+        items = skills.catalog()
+        locked = skills.pins()
+        self.assertEqual(len(items), len({i["repo"] for i in items.values()}))
+        for key, item in items.items():
+            self.assertIn(item["repo"], locked)
+            if item["modules"]:
+                self.assertEqual(skills.metadata(skills.entry(key, item) / "SKILL.md")[0], key)
+        for category in ("front", "front/ui", "front/ux"):
+            self.assertEqual(self.cli("list", category).count("ui-ux-pro-max"), 1)
+        self.assertIn("supabase-agent-skills", self.cli("list", "PostgreSQL"))
+        self.assertIn("matt-pocock", self.cli("list", "архитектурное ревью"))
+        self.cli("enable", "usage-rules", success=False)
+        self.cli("update", success=False)
+
+    def test_cli_sync_disable_uninstall(self):
+        if not all(skills.revision(skills.ROOT / i["repo"]) for i in skills.catalog().values()
+                   if i["modules"]):
+            self.skipTest("Initialize upstreams for integration tests")
+        target = self.root / ".codex/skills"
+        personal = target / "personal"
+        personal.mkdir(parents=True)
+        for _ in range(2):
+            self.cli("sync", "codex")
+        self.cli("sync", "opencode")
+        self.cli("disable", "impeccable")
+        self.cli("sync")
+        self.assertFalse((target / "impeccable").exists())
+        self.assertTrue((self.root / "data/harnexus/opencode/skills/impeccable").exists())
+        self.cli("check")
+        self.cli("enable", "impeccable")
+        self.assertTrue((target / "impeccable").is_symlink())
+        self.cli("uninstall")
+        self.assertEqual(list(target.iterdir()), [personal])
+
+    def test_single_original_and_module(self):
+        for key, module in [("interface-design", None), ("matt-pocock", "codebase-design")]:
+            item = skills.catalog()[key]
+            if not skills.revision(skills.ROOT / item["repo"]):
+                self.skipTest("Initialize upstreams for integration tests")
+            docs = skills.modules(item)
+            doc = docs[module or next(iter(docs))][0]
+            args = [module] if module else []
+            self.assertEqual(self.cli("read", key, *args), f"{doc}\n{doc.read_text()}")
+            if module:
+                self.cli("read", key, success=False)
+                self.cli("read", key, "../other", success=False)
+
+    def test_fetch_update_and_preserve_local_changes(self):
+        upstream = self.root / "upstream"
+        upstream.mkdir()
+        def commit(text):
+            (upstream / "SKILL.md").write_text(text)
+            skills.git("add", "SKILL.md", cwd=upstream)
+            skills.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                       "commit", "-qm", text, cwd=upstream)
+            return skills.git("rev-parse", "HEAD", cwd=upstream)
+
+        skills.git("init", "-q", cwd=upstream)
+        first = commit("one")
+        repo = self.root / "parent"
+        repo.mkdir()
+        path = "vendor/example"
+        items = {"example": {"repo": path}}
+        locked = {path: first}
+        with patch.object(skills, "ROOT", repo), patch.dict(os.environ, GIT_ALLOW_PROTOCOL="file"):
+            skills.git("init", "-q")
+            skills.git("config", "-f", ".gitmodules", "submodule.example.path", path)
+            skills.git("config", "-f", ".gitmodules", "submodule.example.url", upstream.as_uri())
+            skills.git("add", ".gitmodules")
+            skills.git("update-index", "--add", "--cacheinfo", f"160000,{first},{path}")
+            skills.download(items, locked)
+            self.assertEqual(skills.revision(repo / path), first)
+            second = commit("two")
+            doc = repo / path / "SKILL.md"
+            doc.write_text("local")
+            with self.assertRaises(ValueError):
+                skills.download(items, locked, update=True)
+            self.assertEqual(doc.read_text(), "local")
+            doc.write_text("one")
+            skills.download(items, locked, update=True)
+            self.assertEqual(skills.revision(repo / path), second)
+            self.assertEqual(skills.pins()[path], first)
+            with self.assertRaises(ValueError):
+                skills.download(items, locked)
+
+    def test_module_cannot_escape_repository_or_repeat_name(self):
+        item = {"repo": str(self.root / "source"), "modules": "skills/*"}
+        base = self.root / "source/skills"
+        first, second = base / "a/SKILL.md", base / "b/SKILL.md"
+        for doc in (first, second):
+            doc.parent.mkdir(parents=True)
+            doc.write_text("---\nname: duplicate\ndescription: example\n---\n")
+        with self.assertRaisesRegex(ValueError, "Повтор"):
+            skills.modules(item)
+        second.unlink()
+        second.symlink_to(self.root / "outside")
+        with self.assertRaisesRegex(ValueError, "путь"):
+            skills.modules(item)
+
+    def test_opencode_asks_only_for_external_entries(self):
+        import json
+        overlay = self.root / "opencode/opencode.json"
+        overlay.parent.mkdir()
+        guide = overlay.parent / "AGENTS.md"
+        guide.write_text("Personal instructions")
+        env = dict(self.env, OPENCODE_CONFIG=str(overlay), HARNEXUS_HOME=str(self.root))
+        for _ in range(2):
+            sp.run(["python3", "-m", "installer.opencode"], env=env,
+                   cwd=skills.ROOT, check=True)
+        self.assertTrue(guide.read_text().startswith("Personal instructions"))
+        self.assertEqual(guide.read_text().count("Use rtk git status"), 1)
+        rules = json.loads(overlay.read_text())["permissions"]
+        self.assertEqual({r["resource"] for r in rules},
+                         {k for k, v in skills.catalog().items() if v["modules"]})
+        self.assertTrue(all(r["action"] == "skill" and r["effect"] == "ask" for r in rules))

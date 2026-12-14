@@ -1,0 +1,5 @@
+interface:
+  display_name: "Supabase Agent Skills"
+  short_description: "PostgreSQL, запросы и Supabase"
+policy:
+  allow_implicit_invocation: false

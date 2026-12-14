@@ -1,0 +1,5 @@
+interface:
+  display_name: "Matt Pocock Skills"
+  short_description: "архитектурное ревью, границы модулей, TDD"
+policy:
+  allow_implicit_invocation: false

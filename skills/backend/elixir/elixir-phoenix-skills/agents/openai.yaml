@@ -1,0 +1,5 @@
+interface:
+  display_name: "Elixir Phoenix Skills"
+  short_description: "Elixir, OTP, Phoenix и Ecto"
+policy:
+  allow_implicit_invocation: false

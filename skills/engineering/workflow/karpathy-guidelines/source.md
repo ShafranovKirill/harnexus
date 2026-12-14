@@ -1,0 +1,1 @@
+../../../../vendor/karpathy-guidelines/skills/karpathy-guidelines/SKILL.md

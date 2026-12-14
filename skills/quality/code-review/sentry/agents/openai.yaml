@@ -1,0 +1,5 @@
+interface:
+  display_name: "Sentry Skills"
+  short_description: "код-ревью и качество изменений"
+policy:
+  allow_implicit_invocation: false

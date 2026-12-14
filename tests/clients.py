@@ -5,13 +5,15 @@ import json
 import os
 import secrets
 import subprocess as sp
+import sys
 import tempfile
 import time
 from pathlib import Path
 
 from mcp_checks import browsers, check_codex, check_opencode, configured
 
-servers = configured(os.environ["HARNEXUS_CLIENT"])
+skills_only = sys.argv[1:] == ["--skills-only"]
+servers = {} if skills_only else configured(os.environ["HARNEXUS_CLIENT"])
 root = Path(os.environ["HARNEXUS_HOME"])
 
 
@@ -70,14 +72,14 @@ if os.environ["HARNEXUS_CLIENT"] == "codex":
         rows = []
         cursor = None
         number = 3
-        while True:
+        while not skills_only:
             page = request(number, "mcpServerStatus/list", {"cursor": cursor})
             rows.extend(page["data"])
             cursor = page.get("nextCursor")
             if not cursor:
                 break
             number += 1
-        failed = check_codex(rows, servers)
+        failed = [] if skills_only else check_codex(rows, servers)
         p.stdin.close()
         p.wait(timeout=10)
         verify(
@@ -121,6 +123,8 @@ if os.environ["HARNEXUS_CLIENT"] == "opencode":
                     break
                 time.sleep(0.5)
             verify("opencode", [s["name"] for s in skills])
+            if skills_only:
+                raise SystemExit(0)
             # Skills can be ready before third-party plugins finish loading.
             for _ in range(30):
                 plugins = {p["id"]: p["state"]["status"] for p in api("plugin")}
@@ -147,6 +151,7 @@ if os.environ["HARNEXUS_CLIENT"] == "opencode":
             server.wait(timeout=10)
 
 
-failed.extend(asyncio.run(browsers(servers)))
+if not skills_only:
+    failed.extend(asyncio.run(browsers(servers)))
 if failed:
     raise SystemExit("Ошибка MCP · " + ", ".join(sorted(set(failed))))

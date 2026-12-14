@@ -1,6 +1,6 @@
 ---
 name: harnexus-catalog
-description: "Справочник Harnexus. По запросу списка или конкретного навыка найди его по названию, категории или назначению. Frontend UI/UX, архитектура, workflow, Elixir, PostgreSQL, безопасность, ревью, браузер, Cloudflare."
+description: "Справочник Harnexus. По запросу списка или конкретного навыка найди его по названию, категории или назначению. Frontend UI/UX, архитектура, workflow, Elixir, PostgreSQL, безопасность, ревью, Chrome DevTools, Docker, CI/CD, GitHub Actions, GHCR, Cloudflare."
 ---
 
 В каталоге этого файла выполни `./catalog list` для Codex или `./catalog list opencode` для OpenCode. Фильтры — например `./catalog list front/ui` и `./catalog list database/postgresql opencode`. Для подробностей есть `./catalog info ID`. Покажи только подходящие результаты. Просмотр списка не активирует навыки.

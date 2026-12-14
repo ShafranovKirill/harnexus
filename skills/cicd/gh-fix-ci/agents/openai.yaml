@@ -1,0 +1,5 @@
+interface:
+  display_name: "OpenAI GH Fix CI"
+  short_description: "разбор и исправление упавших проверок PR"
+policy:
+  allow_implicit_invocation: false

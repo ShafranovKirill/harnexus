@@ -1,0 +1,5 @@
+interface:
+  display_name: "Docker Skills"
+  short_description: "Dockerfile и Compose, docker-build-strategies и docker-compose-patterns"
+policy:
+  allow_implicit_invocation: false

@@ -52,3 +52,15 @@
 [submodule "vendor/cloudflare"]
 	path = vendor/cloudflare
 	url = https://github.com/cloudflare/skills.git
+[submodule "vendor/timescale-pg-aiguide"]
+	path = vendor/timescale-pg-aiguide
+	url = https://github.com/timescale/pg-aiguide.git
+[submodule "vendor/chrome-devtools"]
+	path = vendor/chrome-devtools
+	url = https://github.com/ChromeDevTools/chrome-devtools-mcp.git
+[submodule "vendor/docker-skills"]
+	path = vendor/docker-skills
+	url = https://github.com/docker/skills.git
+[submodule "vendor/github-cicd"]
+	path = vendor/github-cicd
+	url = https://github.com/github/awesome-copilot.git

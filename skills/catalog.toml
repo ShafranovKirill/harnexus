@@ -141,3 +141,60 @@ repo = "vendor/cloudflare"
 modules = "skills/*"
 license = "Apache-2.0"
 dependencies = "Node.js, Wrangler и доступ для операций"
+
+[timescale-pg-aiguide]
+title = "Timescale PostgreSQL AI Guide"
+categories = ["database/postgresql"]
+repo = "vendor/timescale-pg-aiguide"
+modules = "skills/*"
+license = "Apache-2.0"
+dependencies = "Для чтения не нужны. Для отдельных задач — PostgreSQL, PostGIS, pgvector или TimescaleDB"
+
+[chrome-devtools]
+title = "Chrome DevTools Skills"
+categories = ["quality/browser-testing"]
+repo = "vendor/chrome-devtools"
+modules = "skills/*"
+license = "Apache-2.0"
+dependencies = "Chrome, Chrome DevTools MCP 1.16.0 по выбору. Для chrome-devtools-cli нужен отдельный CLI, для inspect-in-devtools — Chrome с окном"
+
+[docker-skills]
+title = "Docker Skills"
+categories = ["infrastructure"]
+repo = "vendor/docker-skills"
+modules = "skills/*"
+license = "Apache-2.0"
+dependencies = "Для выполнения — Docker с BuildKit или Docker Compose v2"
+include = ["docker-build-strategies", "docker-compose-patterns"]
+
+[diagnose-ci-gate]
+title = "Diagnose CI Gate"
+categories = ["cicd"]
+repo = "vendor/github-cicd"
+modules = "skills/diagnose-ci-gate"
+license = "MIT"
+dependencies = "Логи CI, gh для GitHub Actions"
+
+[github-actions-efficiency]
+title = "GitHub Actions Efficiency"
+categories = ["cicd"]
+repo = "vendor/github-cicd"
+modules = "skills/github-actions-efficiency"
+license = "MIT"
+dependencies = "Файлы workflow, gh для истории запусков"
+
+[gh-fix-ci]
+title = "OpenAI GH Fix CI"
+categories = ["cicd"]
+repo = "vendor/playwright-interactive"
+modules = "skills/.curated/gh-fix-ci"
+license = "Apache-2.0"
+dependencies = "GitHub CLI с доступом к PR и Actions, Python 3 для скрипта"
+
+[production-release]
+title = "Harnexus Production Release"
+categories = ["cicd"]
+repo = "."
+modules = "skills/cicd/production-release"
+license = "В составе Harnexus"
+dependencies = "Workflow, сведения о проверках и образах GHCR"

@@ -68,13 +68,18 @@ def modules(item):
     if not item["modules"]:
         return {}
     result = {}
+    include = item.get("include")
     for doc in sorted(repo.glob(item["modules"] + "/SKILL.md")):
+        if include is not None and doc.parent.name not in include:
+            continue
         if doc.resolve() != doc or not doc.is_file():
             raise ValueError(f"Недопустимый путь {doc}")
         name, desc = metadata(doc)
         if name in result:
             raise ValueError(f"Повтор имени {name} в {repo}")
         result[name] = (doc, desc)
+    if include is not None and set(include) != result.keys():
+        raise ValueError(f"Проверьте выбранные модули в {repo}: {include}")
     if not result:
         raise ValueError(f"Нет SKILL.md в {repo}")
     return result
@@ -85,7 +90,7 @@ def validate(key, item, pin):
     head = revision(repo)
     if not head:
         raise ValueError(f"{key}: выполните ./skills.sh fetch {key}")
-    if head != pin:
+    if repo != ROOT and head != pin:
         raise ValueError(f"{key}: ревизия отличается от индекса, проверьте git diff {repo}")
     docs = modules(item)
     folder = entry(key, item)
@@ -100,7 +105,10 @@ def validate(key, item, pin):
     for category in item["categories"]:
         if (SKILLS / category / key).resolve() != folder:
             raise ValueError(f"Неверная категория {category}/{key}")
-    if "*" in item["modules"]:
+    if repo == ROOT:
+        if set(docs) != {key} or docs[key][0] != folder / "SKILL.md":
+            raise ValueError(f"Неверный путь встроенного навыка {key}")
+    elif "*" in item["modules"]:
         if (folder / "catalog").resolve() != ROOT / "skills.sh":
             raise ValueError(f"Неверная ссылка на каталог {key}")
     elif (folder / "source.md").resolve() != next(iter(docs.values()))[0]:
@@ -109,9 +117,10 @@ def validate(key, item, pin):
 
 
 def download(items, locked, update=False):
+    # Several skills can share one gitlink. Never update Harnexus itself here.
+    sources = {item["repo"]: key for key, item in items.items() if item["repo"] != "."}
     missing = []
-    for key, item in items.items():
-        path = item["repo"]
+    for path, key in sources.items():
         repo = ROOT / path
         head = revision(repo)
         if path not in locked:
@@ -127,13 +136,13 @@ def download(items, locked, update=False):
         git("submodule", "update", "--init", "--checkout", "--depth", "1",
             "--jobs", "4", "--", *missing)
     if update:
-        for key, item in items.items():
-            repo = ROOT / item["repo"]
+        for path, key in sources.items():
+            repo = ROOT / path
             git("fetch", "--no-recurse-submodules", "--depth=1", "origin", "HEAD", cwd=repo)
             new = git("rev-parse", "FETCH_HEAD", cwd=repo)
-            if new != locked[item["repo"]]:
+            if new != locked[path]:
                 git("checkout", "--detach", "--no-recurse-submodules", new, cwd=repo)
-                print(key, new, "· проверьте diff и закрепите через git add", item["repo"])
+                print(key, new, "· проверьте diff и закрепите через git add", path)
             else:
                 print(key, "· актуально")
 
@@ -198,7 +207,7 @@ def main():
     elif len(args) > int(cmd == "list"):
         parser.error("Лишний аргумент")
     if cmd in ("list", "versions"):
-        query = {"frontend": "front", "all": ""}.get(key.casefold(), key.casefold())
+        query = {"frontend": "front", "ci/cd": "cicd", "all": ""}.get(key.casefold(), key.casefold())
         for name, item in items.items():
             description = "правила зависимостей Mix"
             if item["modules"]:
@@ -213,15 +222,21 @@ def main():
                 state = "инструмент"
             if item["modules"] and (disabled / name).exists():
                 state = "отключён"
-            if not head or head != locked.get(item["repo"]):
+            if item["repo"] != "." and (not head or head != locked.get(item["repo"])):
                 state = "нет источника" if not head else "другая ревизия"
             if cmd == "versions":
-                print(name, head or "—", "gitlink", locked.get(item["repo"], "—"))
+                if item["repo"] == ".":
+                    print(name, head, "Harnexus")
+                else:
+                    print(name, head or "—", "gitlink", locked.get(item["repo"], "—"))
             else:
                 print(name, ",".join(item["categories"]), state, "·", item["title"],
                       "—", description)
         return
     if cmd in ("fetch", "update"):
+        if key != "all" and items[key]["repo"] == ".":
+            print(key, "· встроен в Harnexus, обновляется вместе с проектом")
+            return
         download(items if key == "all" else {key: items[key]}, locked, cmd == "update")
         return
     if cmd in ("info", "read"):
@@ -232,7 +247,8 @@ def main():
             config = configparser.ConfigParser()
             config.read(ROOT / ".gitmodules")
             print(item["title"], "·", *item["categories"])
-            print(config[f'submodule "{item["repo"]}"']["url"], head or "не загружен")
+            source = "Harnexus" if repo == ROOT else config[f'submodule "{item["repo"]}"']["url"]
+            print(source, head or "не загружен")
             print(item["license"], "· зависимости", item["dependencies"])
             print("·", "подключён" if owned(target / key, entry(key, item)) else "не подключён")
             if not head or not item["modules"]:
@@ -284,7 +300,7 @@ def main():
                 raise ValueError(f"Нет точки входа {name}")
             if revision(repo):
                 selected[name] = item
-                if git("status", "--porcelain", cwd=repo):
+                if repo != ROOT and git("status", "--porcelain", cwd=repo):
                     raise ValueError(f"Локальные изменения {repo}")
     else:
         download(selected, locked)

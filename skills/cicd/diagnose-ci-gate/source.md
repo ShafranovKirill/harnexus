@@ -1,0 +1,1 @@
+../../../vendor/github-cicd/skills/diagnose-ci-gate/SKILL.md

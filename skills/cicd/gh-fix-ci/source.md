@@ -1,0 +1,1 @@
+../../../vendor/playwright-interactive/skills/.curated/gh-fix-ci/SKILL.md

@@ -1,0 +1,5 @@
+interface:
+  display_name: "GitHub Actions Efficiency"
+  short_description: "ускорение GitHub Actions и экономия минут CI"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Chrome DevTools Skills"
+  short_description: "диагностика LCP, утечек памяти, cookies и доступности"
+policy:
+  allow_implicit_invocation: false

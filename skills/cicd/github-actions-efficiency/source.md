@@ -1,0 +1,1 @@
+../../../vendor/github-cicd/skills/github-actions-efficiency/SKILL.md

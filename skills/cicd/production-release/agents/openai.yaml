@@ -1,0 +1,5 @@
+interface:
+  display_name: "Harnexus Production Release"
+  short_description: "Проверка релиза из GHCR в production без staging"
+policy:
+  allow_implicit_invocation: false

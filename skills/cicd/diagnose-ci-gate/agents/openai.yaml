@@ -1,0 +1,5 @@
+interface:
+  display_name: "Diagnose CI Gate"
+  short_description: "диагностика падений CI и нестабильных тестов"
+policy:
+  allow_implicit_invocation: false

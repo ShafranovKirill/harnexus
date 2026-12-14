@@ -69,9 +69,11 @@ class Catalog(unittest.TestCase):
     def test_pins_and_unique_categories(self):
         items = skills.catalog()
         locked = skills.pins()
-        self.assertEqual(len(items), len({i["repo"] for i in items.values()}))
+        # Multiple entries may share a gitlink, but never the same module path.
+        self.assertEqual(len(items), len({(i["repo"], i["modules"]) for i in items.values()}))
         for key, item in items.items():
-            self.assertIn(item["repo"], locked)
+            if item["repo"] != ".":
+                self.assertIn(item["repo"], locked)
             if item["modules"]:
                 self.assertEqual(skills.metadata(skills.entry(key, item) / "SKILL.md")[0], key)
         for category in ("front", "front/ui", "front/ux"):
@@ -91,6 +93,9 @@ class Catalog(unittest.TestCase):
         for _ in range(2):
             self.cli("sync", "codex")
         self.cli("sync", "opencode")
+        self.cli("disable", "diagnose-ci-gate")
+        self.assertTrue((target / "github-actions-efficiency").is_symlink())
+        self.assertFalse((target / "diagnose-ci-gate").is_symlink())
         self.cli("disable", "impeccable")
         self.cli("sync")
         self.assertFalse((target / "impeccable").exists())
@@ -113,6 +118,57 @@ class Catalog(unittest.TestCase):
             if module:
                 self.cli("read", key, success=False)
                 self.cli("read", key, "../other", success=False)
+
+    def test_curated_collections(self):
+        items = skills.catalog()
+        for key, module in [
+            ("timescale-pg-aiguide", "postgres-database-migration"),
+            ("chrome-devtools", "debug-optimize-lcp"),
+            ("docker-skills", "docker-build-strategies"),
+            ("docker-skills", "docker-compose-patterns"),
+        ]:
+            item = items[key]
+            if not skills.revision(skills.ROOT / item["repo"]):
+                self.skipTest("Initialize upstreams for integration tests")
+            doc = skills.ROOT / item["repo"] / "skills" / module / "SKILL.md"
+            self.assertEqual(self.cli("read", key, module), f"{doc}\n{doc.read_text()}")
+        docker = items["docker-skills"]
+        self.assertEqual(set(skills.modules(docker)),
+                         {"docker-build-strategies", "docker-compose-patterns"})
+        self.cli("read", "docker-skills", "docker-agent-deploy", success=False)
+        with self.assertRaises(ValueError):
+            skills.modules(dict(docker, include=["docker-build-strategies", "missing"]))
+
+    def test_cicd_entries_and_local_skill(self):
+        items = skills.catalog()
+        keys = {"diagnose-ci-gate", "github-actions-efficiency", "gh-fix-ci", "production-release"}
+        for query in ("cicd", "CI/CD"):
+            self.assertEqual({line.split()[0] for line in self.cli("list", query).splitlines()}, keys)
+        for key in keys:
+            item = items[key]
+            if item["repo"] != ".":
+                self.assertEqual((skills.entry(key, item) / "source.md").resolve(),
+                                 skills.ROOT / item["repo"] / item["modules"] / "SKILL.md")
+            if skills.revision(skills.ROOT / item["repo"]):
+                doc = skills.ROOT / item["repo"] / item["modules"] / "SKILL.md"
+                self.assertEqual(self.cli("read", key), f"{doc}\n{doc.read_text()}")
+        self.cli("enable", "production-release")
+        self.cli("check", "production-release")
+        self.cli("disable", "production-release")
+        self.assertFalse((self.root / ".codex/skills/production-release").is_symlink())
+        self.assertIn("Harnexus", self.cli("update", "production-release"))
+
+    def test_shared_source_updated_once(self):
+        catalog = skills.catalog()
+        items = {k: catalog[k] for k in ("diagnose-ci-gate", "github-actions-efficiency",
+                                         "production-release")}
+        pinned = {"vendor/github-cicd": "abc"}
+        with patch.object(skills, "revision", return_value="abc"), patch.object(skills, "git") as git:
+            git.side_effect = ["", "", "abc"]
+            skills.download(items, pinned, update=True)
+            self.assertEqual([c.args[0] for c in git.call_args_list], ["status", "fetch", "rev-parse"])
+            self.assertTrue(all(c.kwargs["cwd"] == skills.ROOT / "vendor/github-cicd"
+                                for c in git.call_args_list))
 
     def test_fetch_update_and_preserve_local_changes(self):
         upstream = self.root / "upstream"

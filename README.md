@@ -91,7 +91,7 @@ opencode --standalone
 
 ## Навыки по запросу
 
-Обычная установка скачивает закреплённые версии 17 источников и подключает их к выбранному клиенту. В Git Harnexus хранятся [адреса подмодулей](.gitmodules), указатели на коммиты и небольшие точки входа. Исходники остаются в отдельных репозиториях под `vendor/`. Usage Rules скачивается отдельно как инструмент. Запуск клиента не обновляет подмодули.
+Обычная установка скачивает закреплённые версии 21 внешнего источника и подключает их вместе со встроенным Production Release к выбранному клиенту. В Git Harnexus хранятся [адреса подмодулей](.gitmodules), указатели на коммиты и небольшие точки входа. Исходники остаются в отдельных репозиториях под `vendor/`. Usage Rules скачивается отдельно как инструмент. Запуск клиента не обновляет подмодули.
 
 Если нужен только один источник, клонируйте Harnexus без `--recurse-submodules` и выполните `./skills.sh enable impeccable codex` вместо полной установки. Для OpenCode нужен подключённый профиль Harnexus. Отключение сохраняет файлы подмодуля на диске для повторного использования.
 
@@ -109,11 +109,29 @@ opencode --standalone
 | engineering/architecture | Matt Pocock Skills, Addy Osmani Agent Skills |
 | engineering/workflow | Superpowers, Karpathy Guidelines |
 | backend/elixir | Elixir Phoenix Skills, [Usage Rules](skills/backend/elixir/usage-rules/README.md) как библиотека Mix |
-| database/postgresql | Supabase Agent Skills |
+| database/postgresql | Supabase Agent Skills, Timescale PostgreSQL AI Guide |
 | security | Trail of Bits Skills, OpenAI Codex Security |
 | quality/code-review | Sentry Skills |
-| quality/browser-testing | OpenAI Playwright Interactive |
-| infrastructure | Cloudflare Skills |
+| quality/browser-testing | OpenAI Playwright Interactive, Chrome DevTools Skills |
+| infrastructure | Cloudflare Skills, Docker Skills |
+| [cicd](skills/cicd/) | Diagnose CI Gate, GitHub Actions Efficiency, OpenAI GH Fix CI, Harnexus Production Release |
+
+В Docker Skills доступны только `docker-build-strategies` и `docker-compose-patterns`. Поле `include` в каталоге ограничивает список модулей, даже если в исходном репозитории появились новые. Инструкции Timescale для PostgreSQL можно читать без установки TimescaleDB. Chrome DevTools Skills закреплены на теге MCP 1.16.0. Для `inspect-in-devtools` нужен Chrome с окном, для `chrome-devtools-cli` — отдельная утилита. Установка навыков не запускает сборки, браузеры или сервисы.
+
+### CI/CD
+
+Посмотреть четыре навыка можно через `./skills.sh list cicd` или `./skills.sh list CI/CD`. Вызывайте их по отдельности.
+
+| Навык | Когда выбирать |
+| --- | --- |
+| [diagnose-ci-gate](skills/cicd/diagnose-ci-gate/SKILL.md) | Установить причину падения проверки и отличить регрессию от нестабильного теста или сбоя окружения |
+| [github-actions-efficiency](skills/cicd/github-actions-efficiency/SKILL.md) | Найти лишние запуски, потери кеша и возможности сократить время CI без потери покрытия |
+| [gh-fix-ci](skills/cicd/gh-fix-ci/SKILL.md) | Разобрать логи упавших GitHub Actions в PR и согласовать исправление. Нужен авторизованный `gh` |
+| [production-release](skills/cicd/production-release/SKILL.md) | Проверить прямой выпуск без staging. Сопоставить тесты до E2E, SHA, проверенный образ GHCR, миграции, health check и возможность отката |
+
+Пример запроса — «Используй Production Release из Harnexus и проверь готовность выпуска по этому run без деплоя». Навык не запускает деплой автоматически.
+
+Первые два навыка используют один подмодуль GitHub. GH Fix CI использует существующий подмодуль OpenAI вместе с Playwright Interactive. Включение и отключение индивидуальны. Обновление меняет ревизию всего общего источника. Production Release обновляется с Harnexus и не участвует в `update all`.
 
 ### Управление
 
@@ -126,6 +144,9 @@ opencode --standalone
 ./skills.sh info matt-pocock
 ./skills.sh read matt-pocock improve-codebase-architecture
 ./skills.sh read interface-design
+./skills.sh read timescale-pg-aiguide postgres-database-migration
+./skills.sh read chrome-devtools debug-optimize-lcp
+./skills.sh read docker-skills docker-compose-patterns
 ./skills.sh versions
 ./skills.sh fetch usage-rules
 ./skills.sh fetch all

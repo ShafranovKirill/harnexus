@@ -1,0 +1,5 @@
+interface:
+  display_name: "Timescale PostgreSQL AI Guide"
+  short_description: "PostgreSQL, PostGIS, индексы, миграции и поиск"
+policy:
+  allow_implicit_invocation: false

@@ -139,6 +139,17 @@ class Catalog(unittest.TestCase):
             skills.git("update-index", "--add", "--cacheinfo", f"160000,{first},{path}")
             skills.download(items, locked)
             self.assertEqual(skills.revision(repo / path), first)
+            exclude = Path(skills.git("rev-parse", "--absolute-git-dir", cwd=repo / path)) / "info/exclude"
+            with exclude.open("a") as out:
+                out.write("\n__pycache__/\n")
+            cache = repo / path / "__pycache__/module.pyc"
+            cache.parent.mkdir()
+            cache.write_bytes(b"cache")
+            skills.download(items, locked)
+            with self.assertRaises(ValueError):
+                skills.download(items, locked, update=True)
+            self.assertEqual(cache.read_bytes(), b"cache")
+            cache.unlink()
             second = commit("two")
             doc = repo / path / "SKILL.md"
             doc.write_text("local")

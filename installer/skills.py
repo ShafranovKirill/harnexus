@@ -118,7 +118,10 @@ def download(items, locked, update=False):
             raise ValueError(f"Нет закреплённой версии {path}")
         if not head:
             missing.append(path)
-        elif head != locked[path] or git("status", "--porcelain", "--ignored", cwd=repo):
+        # Sync only reads existing checkouts. Ignored caches matter before checkout.
+        elif head != locked[path] or git(
+            "status", "--porcelain", *(["--ignored"] if update else []), cwd=repo
+        ):
             raise ValueError(f"{key}: локальные изменения или другая ревизия, сохранены")
     if missing:
         git("submodule", "update", "--init", "--checkout", "--depth", "1",

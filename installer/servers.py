@@ -4,12 +4,15 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
 BASE = {"codebase-memory-mcp", "context7", "yaak"}
+HEAVY_CODEX_SERVERS = ("chrome-devtools", "playwright", "shadcn", "pencil")
 CATALOG = Path(__file__).resolve().parents[1] / "mcp"
 
 
@@ -128,16 +131,82 @@ def existing_servers(client):
     return json.loads(path.read_text()).get("mcp", {}).get("servers", {}) if path.exists() else {}
 
 
-def choose_optional(servers, existing):
+def enabled_heavy_codex_servers(servers):
+    return [
+        name for name in HEAVY_CODEX_SERVERS
+        if isinstance(item := servers.get(name), dict)
+        and isinstance(item.get("command"), str)
+        and "url" not in item
+        and item.get("enabled") is not False
+    ]
+
+
+def disable_heavy_codex(path):
+    path = path.resolve(strict=True)
+    original = path.read_bytes()
+    text = original.decode()
+    expected = tomllib.loads(text)
+    servers = expected.get("mcp_servers", {})
+    if not isinstance(servers, dict):
+        raise ValueError("Ожидается таблица mcp_servers")
+    names = enabled_heavy_codex_servers(servers)
+    if not names:
+        return names
+    updated = text
+    for name in names:
+        header = rf"(?m)^[ \t]*\[mcp_servers\.{re.escape(name)}\][ \t]*(?:#[^\r\n]*)?(\r?\n)"
+        matches = list(re.finditer(header, updated))
+        if len(matches) != 1:
+            raise ValueError(f"{name}: ожидается отдельная секция [mcp_servers.{name}]")
+        match = matches[0]
+        start = match.end()
+        next_table = re.search(r"(?m)^[ \t]*\[", updated[start:])
+        end = start + next_table.start() if next_table else len(updated)
+        section = updated[start:end]
+        if "enabled" in servers[name]:
+            section, count = re.subn(
+                r"""(?m)^([ \t]*(?:enabled|"enabled"|'enabled')[ \t]*=[ \t]*)true(?=[ \t]*(?:#|\r?$))""",
+                r"\g<1>false",
+                section,
+            )
+            if count != 1:
+                raise ValueError(f"{name}: ожидается отдельная строка enabled = true")
+        else:
+            section = "enabled = false" + match[1] + section
+        updated = updated[:start] + section + updated[end:]
+        servers[name]["enabled"] = False
+
+    if tomllib.loads(updated) != expected:
+        raise ValueError("Отключение MCP изменило бы другие настройки Codex")
+
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        temporary = Path(folder) / path.name
+        temporary.write_bytes(updated.encode())
+        if path.read_bytes() != original:
+            raise ValueError("Конфигурация Codex изменилась во время редактирования")
+        temporary.chmod(stat.S_IMODE(path.stat().st_mode))
+        temporary.replace(path)
+    return names
+
+
+def choose_optional(servers, existing, client=None):
     chosen = []
     print("Базовые инструменты · Codebase Memory, RTK, Context Mode, Yaak, Context7",
           file=sys.stderr)
+    if client == "codex" and (heavy := enabled_heavy_codex_servers(existing)):
+        print(f"Codex · включены локальные MCP: {', '.join(heavy)}. "
+              "Чтобы отключить их: python3 -m installer.servers disable-heavy codex",
+              file=sys.stderr)
     for name, item in servers.items():
         if name in BASE or name in existing or not sys.stdin.isatty():
             continue
         needs = [item.get("command"), item.get("bearer_token_env_var"), *item.get("env_vars", [])]
         hint = ", ".join(filter(None, needs))
         label = f"{name} ({hint})" if hint else name
+        if client == "codex" and "command" in item:
+            print(f"Codex может запускать отдельный процесс {name} для каждой сессии, "
+                  "включая субагентов. Это увеличивает расход памяти.",
+                  file=sys.stderr)
         while True:
             print(f"Подключить MCP {label}? [д/Н] ", end="", file=sys.stderr, flush=True)
             answer = sys.stdin.readline().strip().casefold()
@@ -175,10 +244,20 @@ def validate_commands(servers):
             )
 
 
-def main(action):
+def main(action=None, *args):
+    if action == "disable-heavy":
+        if args != ("codex",):
+            raise ValueError("Использование: python3 -m installer.servers disable-heavy codex")
+        disabled = disable_heavy_codex(Path.home() / ".codex/config.toml")
+        if disabled:
+            print(f"Codex · отключены {', '.join(disabled)}. Перезапустите Codex.")
+        else:
+            print("Codex · подходящих включённых MCP нет")
+        return
     if action == "select":
-        existing = existing_servers(os.environ["HARNEXUS_CLIENT"])
-        chosen = choose_optional(load_servers(), existing)
+        client = os.environ["HARNEXUS_CLIENT"]
+        existing = existing_servers(client)
+        chosen = choose_optional(load_servers(), existing, client)
         servers = installation_servers(chosen)
         validate_commands({k: v for k, v in servers.items() if k not in existing})
         print(" ".join(chosen))
@@ -192,7 +271,7 @@ def main(action):
         add_codex(Path.home() / ".codex/config.toml", installation_servers())
         return
     if action != "check":
-        raise ValueError("Ожидается select, validate, codex или check")
+        raise ValueError("Ожидается select, validate, codex, check или disable-heavy codex")
     client = os.environ["HARNEXUS_CLIENT"]
     actual = existing_servers(client)
     missing = BASE - actual.keys()
@@ -227,6 +306,6 @@ def main(action):
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1])
+        main(*sys.argv[1:])
     except (OSError, ValueError) as error:
         sys.exit(str(error))

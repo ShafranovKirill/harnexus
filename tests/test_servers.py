@@ -81,6 +81,54 @@ class ServerTests(unittest.TestCase):
         add_codex(cfg, {"docs": {"url": "https://example.org/mcp"}})
         self.assertEqual(cfg.read_text(), before)
 
+    def test_disable_heavy_codex_existing_profile(self):
+        codex = self.root / ".codex/config.toml"
+        codex.parent.mkdir()
+        original = (
+            '[mcp_servers.chrome-devtools] # local\r\n'
+            'command = "npx"\r\n'
+            'enabled = true # keep this comment\r\n'
+            '\r\n[mcp_servers.playwright]\r\n'
+            'url = "https://playwright.example"\r\n'
+            '\r\n[mcp_servers.shadcn]\r\n'
+            'command = "npx"\r\n'
+            '[mcp_servers.shadcn.env]\r\n'
+            'KEEP = "old"\r\n'
+            '\r\n[mcp_servers.codebase-memory-mcp]\r\n'
+            'command = "keep"\r\n'
+        ).encode()
+        codex.write_bytes(original)
+        codex.chmod(0o640)
+        expected = original.replace(b'enabled = true', b'enabled = false').replace(
+            b'[mcp_servers.shadcn]\r\n',
+            b'[mcp_servers.shadcn]\r\nenabled = false\r\n',
+        )
+        command = [sys.executable, "-m", "installer.servers", "disable-heavy", "codex"]
+        env = dict(os.environ, HOME=str(self.root))
+        subprocess.run(command, env=env, cwd=mcp.CATALOG.parent,
+                       check=True, capture_output=True)
+        self.assertEqual(codex.read_bytes(), expected)
+        self.assertEqual(codex.stat().st_mode & 0o777, 0o640)
+        inode = codex.stat().st_ino
+        self.assertEqual(mcp.disable_heavy_codex(codex), [])
+        self.assertEqual(codex.stat().st_ino, inode)
+
+    def test_disable_heavy_codex_unsupported_toml_leaves_file_untouched(self):
+        codex = self.root / "config.toml"
+        for prefix, suffix in (
+            ("", '[mcp_servers.playwright]\ncommand =\n'),
+            ("", '["mcp_servers"."playwright"]\ncommand = "npx"\n'),
+            # A header inside a multiline value must never be treated as a table.
+            ('note = """\n[mcp_servers.playwright]\n"""\n',
+             '[mcp_servers.playwright]\ncommand = "npx"\n'),
+        ):
+            original = prefix + '[mcp_servers.chrome-devtools]\ncommand = "npx"\n' + suffix
+            with self.subTest(prefix=prefix, suffix=suffix):
+                codex.write_text(original)
+                with self.assertRaises(ValueError):
+                    mcp.disable_heavy_codex(codex)
+                self.assertEqual(codex.read_text(), original)
+
     def test_invalid_module(self):
         file = self.folder / "example.toml"
         for text in [
@@ -130,6 +178,22 @@ class ServerTests(unittest.TestCase):
             mcp.validate_commands(selected)
             with self.assertRaisesRegex(ValueError, "uvx"):
                 mcp.validate_commands(mcp.installation_servers(["postgres"]))
+
+    def test_codex_selection_warns_about_local_mcp(self):
+        existing = {
+            "playwright": {"command": "npx"},
+            "pencil": {"url": "https://pencil.example"},
+            "shadcn": {"command": "npx", "enabled": False},
+        }
+        stream = io.StringIO("\n")
+        stream.isatty = lambda: True
+        with patch("sys.stdin", stream), patch("sys.stderr", new_callable=io.StringIO) as out:
+            chosen = mcp.choose_optional({"chrome-devtools": {"command": "npx"}},
+                                         existing, "codex")
+        self.assertEqual(chosen, [])
+        self.assertIn("включены локальные MCP: playwright.", out.getvalue())
+        self.assertIn("disable-heavy codex", out.getvalue())
+        self.assertIn("отдельный процесс chrome-devtools", out.getvalue())
 
     def test_install_and_recheck_profiles(self):
         codex = self.root / ".codex/config.toml"

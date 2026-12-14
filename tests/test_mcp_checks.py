@@ -1,12 +1,23 @@
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from mcp_checks import check_codex, check_opencode, probe
+from mcp_checks import check_codex, check_opencode, configured, probe
 
 from installer.servers import load_servers, opencode_servers
 
 
 class CheckTests(unittest.TestCase):
+    def test_missing_and_disabled_optional_servers_are_skipped(self):
+        with tempfile.TemporaryDirectory() as home, patch.dict("os.environ", CODEX_HOME=home):
+            Path(home, "config.toml").write_text(
+                '[mcp_servers.context7]\nurl="https://example.org"\n'
+                '[mcp_servers.github]\nenabled=false\n'
+            )
+            self.assertEqual(set(configured("codex")), {"context7"})
+
     def test_browser_defaults(self):
         codex = load_servers()
         opencode = opencode_servers(codex)

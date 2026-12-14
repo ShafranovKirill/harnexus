@@ -20,7 +20,7 @@ def configured(client):
         return {
             p.stem: servers[p.stem]
             for p in Path("mcp").glob("*.toml")
-            if servers[p.stem].get("enabled", True)
+            if p.stem in servers and servers[p.stem].get("enabled", True)
         }
     servers = json.loads(Path(os.environ["OPENCODE_CONFIG"]).read_text())["mcp"][
         "servers"

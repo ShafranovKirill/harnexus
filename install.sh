@@ -32,7 +32,8 @@ for cmd in "$client" rtk npm python3 git; do
   command -v "$cmd" >/dev/null || { echo "Не установлен $cmd" >&2; exit 1; }
 done
 python3 -c 'import tomllib'
-python3 -m installer.servers validate
+HARNEXUS_MCP_SELECTION=$(python3 -m installer.servers select)
+export HARNEXUS_MCP_SELECTION
 source installer/runtime.sh
 source "installer/$client.sh"
 ./skills.sh sync "$client"

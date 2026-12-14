@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
+BASE = {"codebase-memory-mcp", "context7", "yaak"}
 CATALOG = Path(__file__).resolve().parents[1] / "mcp"
 
 
@@ -119,8 +120,50 @@ def add_codex(path, servers):
         tmp.replace(path)
 
 
-def main(action):
-    servers = load_servers()
+def existing_servers(client):
+    if client == "codex":
+        path = Path.home() / ".codex/config.toml"
+        return tomllib.loads(path.read_text()).get("mcp_servers", {}) if path.exists() else {}
+    path = Path(os.environ["OPENCODE_CONFIG"])
+    return json.loads(path.read_text()).get("mcp", {}).get("servers", {}) if path.exists() else {}
+
+
+def choose_optional(servers, existing):
+    chosen = []
+    print("Базовые инструменты · Codebase Memory, RTK, Context Mode, Yaak, Context7",
+          file=sys.stderr)
+    for name, item in servers.items():
+        if name in BASE or name in existing or not sys.stdin.isatty():
+            continue
+        needs = [item.get("command"), item.get("bearer_token_env_var"), *item.get("env_vars", [])]
+        hint = ", ".join(filter(None, needs))
+        label = f"{name} ({hint})" if hint else name
+        while True:
+            print(f"Подключить MCP {label}? [д/Н] ", end="", file=sys.stderr, flush=True)
+            answer = sys.stdin.readline().strip().casefold()
+            if answer in {"д", "да", "y", "yes"}:
+                chosen.append(name)
+                break
+            if answer in {"", "н", "нет", "n", "no"}:
+                break
+            print("Введите да или нет.", file=sys.stderr)
+    return chosen
+
+
+def installation_servers(selection=None):
+    catalog = load_servers()
+    if selection is None:
+        selection = os.environ.get("HARNEXUS_MCP_SELECTION", "").split()
+    unknown = (BASE | set(selection)) - catalog.keys()
+    if unknown:
+        raise ValueError(f"Нет определений MCP: {sorted(unknown)}")
+    return {
+        name: dict(item, enabled=True) if item.get("enabled") is False else item
+        for name, item in catalog.items() if name in BASE or name in selection
+    }
+
+
+def validate_commands(servers):
     for name, item in servers.items():
         if (
             item.get("enabled", True)
@@ -130,22 +173,38 @@ def main(action):
             raise ValueError(
                 f"mcp/{name}.toml: команда {item['command']} не установлена"
             )
+
+
+def main(action):
+    if action == "select":
+        existing = existing_servers(os.environ["HARNEXUS_CLIENT"])
+        chosen = choose_optional(load_servers(), existing)
+        servers = installation_servers(chosen)
+        validate_commands({k: v for k, v in servers.items() if k not in existing})
+        print(" ".join(chosen))
+        return
     if action == "validate":
+        servers = installation_servers()
+        validate_commands(servers)
         print("MCP ·", ", ".join(servers))
         return
-    codex = Path.home() / ".codex/config.toml"
     if action == "codex":
-        add_codex(codex, servers)
+        add_codex(Path.home() / ".codex/config.toml", installation_servers())
         return
     if action != "check":
-        raise ValueError("Ожидается validate, codex или check")
-    if os.environ["HARNEXUS_CLIENT"] == "codex":
-        actual = tomllib.loads(codex.read_text()).get("mcp_servers", {})
+        raise ValueError("Ожидается select, validate, codex или check")
+    client = os.environ["HARNEXUS_CLIENT"]
+    actual = existing_servers(client)
+    missing = BASE - actual.keys()
+    if missing:
+        raise ValueError(f"{client} · отсутствуют базовые MCP {sorted(missing)}")
+    servers = load_servers()
+    if client == "codex":
         for name, item in servers.items():
             if name not in actual:
-                raise ValueError(f"Codex · отсутствует {name}")
+                continue
             changed = [
-                key for key, value in item.items() if actual[name].get(key) != value
+                key for key, value in item.items() if key != "enabled" and actual[name].get(key) != value
             ]
             if changed:
                 print(
@@ -159,13 +218,11 @@ def main(action):
                     if flag not in args and flag in item.get("args", []):
                         print(f"Codex · {name} · в локальных args отсутствует {flag}")
     else:
-        actual = (
-            json.loads(Path(os.environ["OPENCODE_CONFIG"]).read_text())
-            .get("mcp", {})
-            .get("servers")
-        )
-        if actual != opencode_servers(servers):
-            raise ValueError("OpenCode · обновите серверы через ./install.sh opencode")
+        for name, item in opencode_servers(servers).items():
+            if name in actual and any(
+                k != "disabled" and actual[name].get(k) != v for k, v in item.items()
+            ):
+                print(f"OpenCode · {name} · настройки отличаются от каталога")
 
 
 if __name__ == "__main__":

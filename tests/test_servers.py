@@ -1,7 +1,15 @@
+import io
+import json
+import os
+import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from installer import servers as mcp
 
 from installer.servers import add_codex, load_servers, opencode_servers
 
@@ -94,3 +102,57 @@ class ServerTests(unittest.TestCase):
         (self.folder / "context-mode.toml").write_text('command="tool"')
         with self.assertRaises(ValueError):
             load_servers(self.folder)
+
+    def test_select_only_new_optional_servers(self):
+        catalog = load_servers()
+        existing = {"figma": {}, "postgres": {"enabled": False}}
+        optional = sorted(catalog.keys() - existing.keys() - mcp.BASE)
+        answers = ["да" if name == "github" else "" for name in optional]
+        stream = io.StringIO("invalid\n" + "\n".join(answers) + "\n")
+        stream.isatty = lambda: True
+        with patch("sys.stdin", stream), patch("sys.stderr", new_callable=io.StringIO) as out:
+            chosen = mcp.choose_optional(catalog, existing)
+        self.assertEqual(chosen, ["github"])
+        self.assertNotIn("figma", out.getvalue())
+        self.assertNotIn("postgres", out.getvalue())
+        self.assertIn("Введите да или нет", out.getvalue())
+        selected = mcp.installation_servers(chosen)
+        self.assertEqual(selected.keys(), mcp.BASE | {"github"})
+        self.assertTrue(selected["github"]["enabled"])
+        self.assertFalse(opencode_servers(selected)["github"]["disabled"])
+
+    def test_no_terminal_selects_only_base(self):
+        with patch("sys.stdin", io.StringIO("yes\n" * 7)), patch("sys.stderr", io.StringIO()):
+            chosen = mcp.choose_optional(load_servers(), {})
+        selected = mcp.installation_servers(chosen)
+        self.assertEqual(set(selected), {"codebase-memory-mcp", "context7", "yaak"})
+        with patch("shutil.which", side_effect=lambda name: name == "codebase-memory-mcp"):
+            mcp.validate_commands(selected)
+            with self.assertRaisesRegex(ValueError, "uvx"):
+                mcp.validate_commands(mcp.installation_servers(["postgres"]))
+
+    def test_install_and_recheck_profiles(self):
+        codex = self.root / ".codex/config.toml"
+        codex.parent.mkdir()
+        codex.write_text('[mcp_servers.github]\nenabled=false\nurl="https://custom.example"\n')
+        overlay = self.root / "opencode/opencode.json"
+        overlay.parent.mkdir()
+        old = {"type": "remote", "url": "https://custom.example", "disabled": True}
+        overlay.write_text(json.dumps({"mcp": {"servers": {"github": old}}}))
+        for client in ("codex", "opencode"):
+            env = dict(os.environ, HOME=str(self.root), HARNEXUS_HOME=str(self.root),
+                       HARNEXUS_CLIENT=client, OPENCODE_CONFIG=str(overlay))
+            command = ["installer.servers", "codex"] if client == "codex" else ["installer.opencode"]
+            for selection in ("figma", ""):
+                env["HARNEXUS_MCP_SELECTION"] = selection
+                for args in (command, ["installer.servers", "check"]):
+                    subprocess.run([sys.executable, "-m", *args], env=env, check=True,
+                                   cwd=mcp.CATALOG.parent, capture_output=True)
+            with patch.dict(os.environ, env):
+                actual = mcp.existing_servers(client)
+            self.assertEqual(set(actual), mcp.BASE | {"github", "figma"})
+            self.assertEqual(actual["github"]["url"], old["url"])
+            if client == "codex":
+                self.assertFalse(actual["github"]["enabled"])
+            else:
+                self.assertEqual(actual["github"], old)
